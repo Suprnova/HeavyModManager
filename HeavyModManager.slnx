@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HeavyModManager.App/HeavyModManager.App.csproj" />
+  </Folder>
+  <Project Path="HipHopTool/HipHopFile/HipHopFile.csproj" />
+  <Project Path="HeavyModManager/HeavyModManager.csproj" />
+  <Project Path="Updater/Updater.csproj" />
+  <Project Path="HeavyModManagerTest/HeavyModManagerTest.csproj" />
+</Solution>

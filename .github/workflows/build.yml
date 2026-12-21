@@ -2,9 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, v2]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, v2]
 
 permissions:
   contents: read
@@ -18,13 +18,22 @@ jobs:
           submodules: recursive
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Restore
-        run: dotnet restore HeavyModManager.sln
+        run: dotnet restore HeavyModManager.slnx
       - name: Build
-        run: dotnet build HeavyModManager.sln --configuration Release --no-restore -m:1
+        run: dotnet build HeavyModManager.slnx --configuration Release --no-restore -m:1
       - name: Run tests
         shell: pwsh
         run: |
           & .\HeavyModManagerTest\bin\Release\net10.0-windows\HeavyModManagerTest.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish (HeavyModManager.App)
+        run: dotnet publish src/HeavyModManager.App --configuration Release --runtime win-x64 --output publish/win-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HeavyModManager.App-win-x64
+          path: |
+            publish/win-x64/
+            !publish/win-x64/*.pdb
+          if-no-files-found: error

@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Select version
         id: version
         shell: pwsh
@@ -59,9 +59,9 @@ jobs:
           "build_version=$buildVersion" >> $env:GITHUB_OUTPUT
           "zip_name=HeavyModManager_v$buildVersion.zip" >> $env:GITHUB_OUTPUT
       - name: Restore
-        run: dotnet restore HeavyModManager.sln
+        run: dotnet restore HeavyModManager.slnx
       - name: Build
-        run: dotnet build HeavyModManager.sln --configuration Release --no-restore -m:1 -p:Version=${{ steps.version.outputs.build_version }} -p:AssemblyVersion=1.0.0.0 -p:FileVersion=1.0.0.0 -p:IncludeSourceRevisionInInformationalVersion=false
+        run: dotnet build HeavyModManager.slnx --configuration Release --no-restore -m:1 -p:Version=${{ steps.version.outputs.build_version }} -p:AssemblyVersion=1.0.0.0 -p:FileVersion=1.0.0.0 -p:IncludeSourceRevisionInInformationalVersion=false
       - name: Run tests
         shell: pwsh
         run: |

@@ -1,10 +1,10 @@
 $Version = [DateTime]::UtcNow.ToString('yyyy.MM.dd') + '-beta'
 $Zip = Join-Path $PWD "HeavyModManager_v$Version.zip"
 
-dotnet restore .\HeavyModManager.sln
+dotnet restore .\HeavyModManager.slnx
 if ($LASTEXITCODE -ne 0) { throw 'Restore failed.' }
 
-dotnet build .\HeavyModManager.sln -c Release --no-restore -m:1 "-p:HMMBuildVersion=$Version"
+dotnet build .\HeavyModManager.slnx -c Release --no-restore -m:1 "-p:HMMBuildVersion=$Version"
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 .\.github\scripts\package-release.ps1 `
