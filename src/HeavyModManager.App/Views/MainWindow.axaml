@@ -12,10 +12,105 @@
         Title="{x:Static lang:Strings.AppTitle}"
         Width="1440" Height="900"
         MinWidth="1280" MinHeight="720"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SurfaceBrush}">
 
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
 
+    <Window.Resources>
+        <ControlTheme x:Key="LogoButton" TargetType="Button">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <ControlTheme x:Key="NavButton" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <!-- not Transparent: that's transparent white, and the background animation would pass through it -->
+            <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.1" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            CornerRadius="12">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighBrush}" />
+            </Style>
+            <Style Selector="^.selected">
+                <Setter Property="Background" Value="{DynamicResource PrimaryContainerBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainerBrush}" />
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+            </Style>
+        </ControlTheme>
+
+        <DataTemplate x:Key="NavItemTemplate" x:DataType="vm:NavItem">
+            <Button Theme="{StaticResource NavButton}"
+                    Classes.selected="{Binding IsSelected}"
+                    Content="{Binding Label}"
+                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).NavigateCommand}"
+                    CommandParameter="{Binding}" />
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="NavItemsPanel">
+            <StackPanel Spacing="8" />
+        </ItemsPanelTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Left"
+                Width="80"
+                Padding="8,24"
+                Background="{DynamicResource SurfaceContainerLowBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Top" Spacing="24">
+                    <Button Theme="{StaticResource LogoButton}"
+                            AutomationProperties.Name="{x:Static lang:Strings.NavHome}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{Binding Home}">
+                        <Image Source="/Assets/icon.ico" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding PrimaryItems}"
+                                  ItemTemplate="{StaticResource NavItemTemplate}"
+                                  ItemsPanel="{StaticResource NavItemsPanel}" />
+                </StackPanel>
+                <ItemsControl DockPanel.Dock="Bottom"
+                              ItemsSource="{Binding SecondaryItems}"
+                              ItemTemplate="{StaticResource NavItemTemplate}"
+                              ItemsPanel="{StaticResource NavItemsPanel}" />
+            </DockPanel>
+        </Border>
+
+        <ContentControl Content="{Binding SelectedItem.Page}" />
+    </DockPanel>
 </Window>

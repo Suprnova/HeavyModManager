@@ -25,6 +25,12 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!-- dumb fix for IntelliSense not detecting the Strings class -->
+  <Target Name="GenerateResourceClassesForDesignTime"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="PrepareResources"
+          Condition="'$(DesignTimeBuild)' == 'true'" />
+
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
