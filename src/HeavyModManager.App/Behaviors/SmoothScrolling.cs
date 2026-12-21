@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using System.Runtime.CompilerServices;
 
-namespace HeavyModManager.App;
+namespace HeavyModManager.App.Behaviors;
 
 /// <summary>
 /// Eases mouse-wheel scrolling in every <see cref="ScrollViewer"/>, instead of jumping a notch at a time.
@@ -22,7 +22,7 @@ internal static class SmoothScrolling
     // How quickly the offset closes on its target: about 63% of the remaining distance each period.
     private const double TimeConstantMs = 60;
 
-    private static readonly ConditionalWeakTable<ScrollViewer, Animation> Animations = new();
+    private static readonly ConditionalWeakTable<ScrollViewer, Animation> Animations = [];
 
     /// <summary>
     /// Starts easing wheel scrolling in every <see cref="ScrollViewer"/> in the app.

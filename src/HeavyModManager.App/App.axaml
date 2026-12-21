@@ -13,6 +13,11 @@
             <Setter Property="AllowAutoHide" Value="False" />
         </Style>
 
+        <!-- the window keeps its hover effects under an open drop-down; DropDownDismissal closes it on a click outside -->
+        <Style Selector="ComboBox /template/ Popup#PART_Popup">
+            <Setter Property="OverlayInputPassThroughElement" Value="{Binding $parent[Window]}" />
+        </Style>
+
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
@@ -63,6 +68,7 @@
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="SurfaceBrush" Color="#F7F6F2" />
                     <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#F1F0EC" />
+                    <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#EAE9E4" />
                     <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#E2E1DC" />
                     <SolidColorBrush x:Key="SurfaceContainerHighestBrush" Color="#D9D8D3" />
                     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
@@ -78,6 +84,7 @@
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="SurfaceBrush" Color="#14161C" />
                     <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#1B1E26" />
+                    <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#22252F" />
                     <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#2B2E3A" />
                     <SolidColorBrush x:Key="SurfaceContainerHighestBrush" Color="#353947" />
                     <SolidColorBrush x:Key="CardBrush" Color="#1B1E26" />

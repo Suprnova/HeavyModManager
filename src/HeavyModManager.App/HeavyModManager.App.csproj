@@ -111,6 +111,10 @@
   </Target>
 
   <ItemGroup>
+    <ProjectReference Include="..\HeavyModManager.Core\HeavyModManager.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />

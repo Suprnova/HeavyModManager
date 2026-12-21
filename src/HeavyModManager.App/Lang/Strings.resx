@@ -30,6 +30,45 @@
   <data name="NavSettings" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="TopBarGame" xml:space="preserve">
+    <value>Game</value>
+  </data>
+  <data name="TopBarPlatform" xml:space="preserve">
+    <value>Platform</value>
+  </data>
+  <data name="TopBarSearch" xml:space="preserve">
+    <value>Search games, level packs, and profiles</value>
+  </data>
+  <data name="TopBarInstall" xml:space="preserve">
+    <value>Install .zip</value>
+  </data>
+  <data name="GameScooby" xml:space="preserve">
+    <value>Night of 100 Frights</value>
+  </data>
+  <data name="GameBfbb" xml:space="preserve">
+    <value>Battle for Bikini Bottom</value>
+  </data>
+  <data name="GameMovie" xml:space="preserve">
+    <value>The SpongeBob SquarePants Movie</value>
+  </data>
+  <data name="GameIncredibles" xml:space="preserve">
+    <value>The Incredibles</value>
+  </data>
+  <data name="GameUnderminer" xml:space="preserve">
+    <value>Rise of the Underminer</value>
+  </data>
+  <data name="GameRatProto" xml:space="preserve">
+    <value>Ratatouille (Prototype)</value>
+  </data>
+  <data name="PlatformGameCube" xml:space="preserve">
+    <value>GameCube</value>
+  </data>
+  <data name="PlatformPlayStation2" xml:space="preserve">
+    <value>PlayStation 2</value>
+  </data>
+  <data name="PlatformXbox" xml:space="preserve">
+    <value>Xbox</value>
+  </data>
   <data name="SettingsAboutTitle" xml:space="preserve">
     <value>About Heavy Mod Manager</value>
   </data>
@@ -58,7 +97,7 @@
     <value>Heavy Iron Modding Wiki</value>
   </data>
   <data name="AboutDiscord" xml:space="preserve">
-    <value>Discord community</value>
+    <value>Heavy Iron Modding Discord</value>
   </data>
   <data name="AboutLicensePrefix" xml:space="preserve">
     <value>Heavy Mod Manager is free software licensed under the </value>

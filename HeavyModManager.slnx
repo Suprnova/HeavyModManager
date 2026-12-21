@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HeavyModManager.App/HeavyModManager.App.csproj" />
+    <Project Path="src/HeavyModManager.Core/HeavyModManager.Core.csproj" />
   </Folder>
   <Project Path="HipHopTool/HipHopFile/HipHopFile.csproj" />
   <Project Path="HeavyModManager/HeavyModManager.csproj" />

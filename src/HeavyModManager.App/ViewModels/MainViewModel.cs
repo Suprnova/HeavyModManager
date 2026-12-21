@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HeavyModManager.App.Lang;
+using HeavyModManager.Core.Games;
 using System.Diagnostics.CodeAnalysis;
 
 namespace HeavyModManager.App.ViewModels;
@@ -32,7 +33,34 @@ internal sealed partial class MainViewModel : ObservableObject
     /// inside another keeps its parent selected.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTopBar), nameof(HasSearch))]
     public partial ObservableObject CurrentPage { get; private set; }
+
+    /// <summary>
+    /// Whether <see cref="CurrentPage"/> shows the top bar, which switches between games and platforms.
+    /// </summary>
+    public bool HasTopBar => CurrentPage is HomeViewModel or LibraryViewModel;
+
+    /// <summary>
+    /// Whether the top bar shows the search box.
+    /// </summary>
+    public bool HasSearch => CurrentPage is HomeViewModel;
+
+    public IReadOnlyList<Game> Games { get; } = [.. Enum.GetValues<Game>().Where(game => game is not Game.Unknown)];
+
+    public IReadOnlyList<Platform> Platforms { get; } = [.. Enum.GetValues<Platform>().Where(platform => platform is not Platform.Unknown)];
+
+    /// <summary>
+    /// The game whose mods, setups and saves the pages show.
+    /// </summary>
+    [ObservableProperty]
+    public partial Game SelectedGame { get; set; } = Game.Bfbb;
+
+    /// <summary>
+    /// The platform of <see cref="SelectedGame"/> whose mods, setups and saves the pages show.
+    /// </summary>
+    [ObservableProperty]
+    public partial Platform SelectedPlatform { get; set; } = Platform.GameCube;
 
     [RelayCommand]
     [MemberNotNull(nameof(SelectedItem), nameof(CurrentPage))]

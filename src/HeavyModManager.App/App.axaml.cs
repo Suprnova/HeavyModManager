@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using HeavyModManager.App.Behaviors;
 using HeavyModManager.App.ViewModels;
 using HeavyModManager.App.Views;
 
@@ -12,6 +13,7 @@ internal sealed partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         SmoothScrolling.Enable();
+        DropDownDismissal.Enable();
     }
 
     public override void OnFrameworkInitializationCompleted()
