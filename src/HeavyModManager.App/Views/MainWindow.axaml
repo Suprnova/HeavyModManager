@@ -111,6 +111,6 @@
             </DockPanel>
         </Border>
 
-        <ContentControl Content="{Binding SelectedItem.Page}" />
+        <ContentControl Content="{Binding CurrentPage}" />
     </DockPanel>
 </Window>

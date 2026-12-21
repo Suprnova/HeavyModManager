@@ -30,4 +30,10 @@
   <data name="NavSettings" xml:space="preserve">
     <value>Settings</value>
   </data>
+  <data name="SettingsAboutTitle" xml:space="preserve">
+    <value>About Heavy Mod Manager</value>
+  </data>
+  <data name="SettingsAboutButton" xml:space="preserve">
+    <value>About</value>
+  </data>
 </root>
