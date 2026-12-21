@@ -8,6 +8,11 @@
     <Application.Styles>
         <Fluent2Theme />
 
+        <!-- an auto-hiding scroll bar draws over the content and only widens after a hover delay -->
+        <Style Selector="ScrollViewer">
+            <Setter Property="AllowAutoHide" Value="False" />
+        </Style>
+
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
@@ -16,11 +21,39 @@
             <Setter Property="Padding" Value="32" />
         </Style>
 
-        <Style Selector="TextBlock.headline">
+        <Style Selector=":is(TextBlock).display, :is(TextBlock).headline, :is(TextBlock).title, :is(TextBlock).body, :is(TextBlock).caption, :is(TextBlock).mono">
+            <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+        </Style>
+        <Style Selector=":is(TextBlock).display">
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="LineHeight" Value="34" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector=":is(TextBlock).headline">
             <Setter Property="FontSize" Value="22" />
             <Setter Property="LineHeight" Value="28" />
             <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+        </Style>
+        <Style Selector=":is(TextBlock).title">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="LineHeight" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector=":is(TextBlock).body">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="LineHeight" Value="20" />
+        </Style>
+        <Style Selector=":is(TextBlock).caption">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineHeight" Value="18" />
+        </Style>
+        <Style Selector=":is(TextBlock).mono">
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="LineHeight" Value="18" />
+        </Style>
+        <Style Selector=":is(TextBlock).muted">
+            <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />
         </Style>
     </Application.Styles>
 
@@ -40,6 +73,7 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="ScrimBrush" Color="#66191B23" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="SurfaceBrush" Color="#14161C" />
@@ -54,11 +88,16 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#002979" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="ScrimBrush" Color="#B30E1015" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
+            <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono</FontFamily>
+
             <ControlTheme x:Key="TonalButton" TargetType="Button">
                 <Setter Property="Padding" Value="24,8" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
@@ -78,7 +117,9 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}"
                                 CornerRadius="999">
-                            <ContentPresenter Content="{TemplateBinding Content}" />
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Border>
                     </ControlTemplate>
                 </Setter>
@@ -87,6 +128,37 @@
                     <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighestBrush}" />
                 </Style>
                 <Style Selector="^:focus-visible">
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                </Style>
+            </ControlTheme>
+
+            <ControlTheme x:Key="FilledButton" TargetType="Button" BasedOn="{StaticResource TonalButton}">
+                <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource OnPrimaryBrush}" />
+
+                <Style Selector="^:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
+                    <Setter Property="Opacity" Value="0.9" />
+                </Style>
+                <Style Selector="^:focus-visible">
+                    <Setter Property="BorderBrush" Value="{DynamicResource OnSurfaceBrush}" />
+                </Style>
+            </ControlTheme>
+
+            <!-- inline text that acts as a link; the bottom border is its underline -->
+            <ControlTheme x:Key="TextLink" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1">
+                            <ContentPresenter Content="{TemplateBinding Content}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+
+                <Style Selector="^:pointerover, ^:focus-visible">
                     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
                 </Style>
             </ControlTheme>
@@ -100,5 +172,7 @@
         <DataTemplate DataType="vm:BasesViewModel"><views:BasesView /></DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
         <DataTemplate DataType="vm:AboutViewModel"><views:AboutView /></DataTemplate>
+        <DataTemplate DataType="vm:LicenseViewModel"><views:LicenseView /></DataTemplate>
+        <DataTemplate DataType="vm:ThirdPartyLicensesViewModel"><views:ThirdPartyLicensesView /></DataTemplate>
     </Application.DataTemplates>
 </Application>

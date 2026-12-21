@@ -36,4 +36,46 @@
   <data name="SettingsAboutButton" xml:space="preserve">
     <value>About</value>
   </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="AboutCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="AboutCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="AboutDescription" xml:space="preserve">
+    <value>Heavy Mod Manager is a mod manager for Heavy Iron Studios games.</value>
+  </data>
+  <data name="AboutLinks" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="AboutGitHub" xml:space="preserve">
+    <value>GitHub repository</value>
+  </data>
+  <data name="AboutWiki" xml:space="preserve">
+    <value>Heavy Iron Modding Wiki</value>
+  </data>
+  <data name="AboutDiscord" xml:space="preserve">
+    <value>Discord community</value>
+  </data>
+  <data name="AboutLicensePrefix" xml:space="preserve">
+    <value>Heavy Mod Manager is free software licensed under the </value>
+  </data>
+  <data name="AboutLicenseName" xml:space="preserve">
+    <value>GNU General Public License v3.0</value>
+  </data>
+  <data name="AboutLicenseSuffix" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="AboutThirdPartyLicenses" xml:space="preserve">
+    <value>Third-party licenses</value>
+  </data>
+  <data name="ThirdPartyLicensesSubtitle" xml:space="preserve">
+    <value>Libraries bundled with Heavy Mod Manager.</value>
+  </data>
+  <data name="DialogClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
 </root>

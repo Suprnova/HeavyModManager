@@ -257,3 +257,7 @@ dotnet_diagnostic.IDE0130.severity = none
 # Views are created by compiled XAML, which the analyzer cannot see.
 [*.axaml.cs]
 dotnet_diagnostic.CA1812.severity = none
+
+# The app resumes on the UI thread after an await, so it must not use ConfigureAwait(false).
+[HeavyModManager.App/**.cs]
+dotnet_diagnostic.CA2007.severity = none

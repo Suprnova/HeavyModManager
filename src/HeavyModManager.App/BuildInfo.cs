@@ -19,9 +19,9 @@ internal static class BuildInfo
     public static string Version { get; } = InformationalVersion[0];
 
     /// <summary>
-    /// The first seven characters of the built commit's hash, or <see langword="null"/> when built outside a git repository.
+    /// The built commit's full hash, or <see langword="null"/> when built outside a git repository.
     /// </summary>
-    public static string? Commit { get; } = InformationalVersion is [_, { Length: >= 7 } hash] ? hash[..7] : null;
+    public static string? Commit { get; } = InformationalVersion is [_, { Length: > 0 } hash] ? hash : null;
 
     /// <summary>
     /// The built commit's date, or <see langword="null"/> when built outside a git repository.

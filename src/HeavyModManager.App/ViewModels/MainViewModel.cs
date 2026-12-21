@@ -7,10 +7,11 @@ namespace HeavyModManager.App.ViewModels;
 
 internal sealed partial class MainViewModel : ObservableObject
 {
-    private readonly AboutViewModel about = new();
+    private readonly AboutViewModel about;
 
     public MainViewModel()
     {
+        about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());
         PrimaryItems = [Home, new(Strings.NavLibrary, new LibraryViewModel()), new(Strings.NavCreator, new CreatorViewModel())];
         SecondaryItems = [new(Strings.NavBases, new BasesViewModel()), new(Strings.NavSettings, new SettingsViewModel(ShowAbout))];
@@ -41,7 +42,18 @@ internal sealed partial class MainViewModel : ObservableObject
         CurrentPage = item.Page;
     }
 
+    /// <summary>
+    /// The dialog over the window, or <see langword="null"/> when none is open.
+    /// </summary>
+    [ObservableProperty]
+    public partial DialogViewModel? Dialog { get; private set; }
+
+    [RelayCommand]
+    private void CloseDialog() => Dialog = null;
+
     private void ShowAbout() => CurrentPage = about;
+
+    private void ShowDialog(DialogViewModel dialog) => Dialog = dialog;
 
     // oldValue is null on the first assignment, despite the generated signature.
     partial void OnSelectedItemChanged(NavItem oldValue, NavItem newValue)

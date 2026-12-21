@@ -65,6 +65,7 @@
     <LicenseText Include="Licenses\*.txt" />
     <EmbeddedResource Include="@(LicenseText)" LogicalName="Licenses/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(ThirdPartyLicensesFile)" LogicalName="ThirdPartyLicenses.json" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
   </ItemGroup>
 
   <Target Name="GenerateThirdPartyLicenses"

@@ -1,6 +1,128 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lang="using:HeavyModManager.App.Lang"
              xmlns:vm="using:HeavyModManager.App.ViewModels"
              x:Class="HeavyModManager.App.Views.AboutView"
              x:ClassModifier="internal"
-             x:DataType="vm:AboutViewModel" />
+             x:DataType="vm:AboutViewModel">
+    <UserControl.Resources>
+        <ControlTheme x:Key="LinkRow" TargetType="HyperlinkButton">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="24,16" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceContainerLowBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.1" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            CornerRadius="12">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighBrush}" />
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <StackPanel Margin="28" MaxWidth="840" Spacing="32">
+            <Border Classes="card">
+                <StackPanel Spacing="24">
+                    <StackPanel Spacing="16">
+                        <Image Source="/Assets/icon.ico"
+                               Width="96" Height="96"
+                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="display" HorizontalAlignment="Center" Text="{x:Static lang:Strings.AppTitle}" />
+                            <TextBlock Classes="mono" HorizontalAlignment="Center" Text="{Binding Version}" />
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Center"
+                                        Spacing="6"
+                                        IsVisible="{Binding HasBuildDetails}">
+                                <TextBlock Classes="mono muted" Text="{Binding Date}" />
+                                <TextBlock Classes="mono muted" Text="·" />
+                                <HyperlinkButton Theme="{StaticResource TextLink}"
+                                                 FontFamily="{DynamicResource MonoFont}"
+                                                 FontSize="12"
+                                                 Content="{Binding Commit}"
+                                                 NavigateUri="{Binding CommitUri}"
+                                                 ToolTip.Tip="{Binding CommitUri}" />
+                                <Button x:Name="CopyButton"
+                                        Margin="8,0,0,0"
+                                        Theme="{StaticResource TextLink}"
+                                        FontSize="12"
+                                        Content="{x:Static lang:Strings.AboutCopy}"
+                                        ToolTip.Tip="{Binding VersionDetails}"
+                                        Click="CopyVersionDetails" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Classes="body"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Text="{x:Static lang:Strings.AboutDescription}" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="16">
+                    <TextBlock Classes="headline" Text="{x:Static lang:Strings.AboutLinks}" />
+                    <ItemsControl ItemsSource="{Binding Links}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="8" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AboutLink">
+                                <HyperlinkButton Theme="{StaticResource LinkRow}" NavigateUri="{Binding Uri}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right"
+                                                   Classes="title muted"
+                                                   VerticalAlignment="Center"
+                                                   Text="↗" />
+                                        <StackPanel>
+                                            <TextBlock Classes="title" Text="{Binding Title}" />
+                                            <TextBlock Classes="mono muted" Text="{Binding Address}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </HyperlinkButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="16" HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Classes="caption muted" Text="{x:Static lang:Strings.AboutLicensePrefix}" />
+                    <Button Theme="{StaticResource TextLink}"
+                            FontSize="13"
+                            Content="{x:Static lang:Strings.AboutLicenseName}"
+                            Command="{Binding ShowLicenseCommand}" />
+                    <TextBlock Classes="caption muted" Text="{x:Static lang:Strings.AboutLicenseSuffix}" />
+                </StackPanel>
+                <Button Theme="{StaticResource TonalButton}"
+                        HorizontalAlignment="Center"
+                        Content="{x:Static lang:Strings.AboutThirdPartyLicenses}"
+                        Command="{Binding ShowThirdPartyLicensesCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
