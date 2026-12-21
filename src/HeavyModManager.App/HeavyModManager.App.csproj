@@ -68,6 +68,32 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
   </ItemGroup>
 
+  <!--
+    third-party notices for code compiled into the app that has no package of its own in ThirdPartyLicenses.json:
+    the .NET runtime, and the libraries inside Skia's and HarfBuzz's native binaries (one shared file)
+  -->
+  <PropertyGroup>
+    <!-- before PrepareResources' own dependencies, which process the embedded resources -->
+    <PrepareResourcesDependsOn>EmbedThirdPartyNotices;$(PrepareResourcesDependsOn)</PrepareResourcesDependsOn>
+  </PropertyGroup>
+
+  <Target Name="EmbedThirdPartyNotices" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_SkiaSharpPackage Include="@(RuntimeCopyLocalItems)" Condition="'%(NuGetPackageId)' == 'SkiaSharp'" />
+      <_ILCompilerPackage Include="@(PackageReference)" Condition="'%(Identity)' == 'Microsoft.DotNet.ILCompiler'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_DotNetNotices>$(NuGetPackageRoot)microsoft.dotnet.ilcompiler\@(_ILCompilerPackage->'%(Version)')\THIRD-PARTY-NOTICES.TXT</_DotNetNotices>
+      <_SkiaSharpNotices>$(NuGetPackageRoot)skiasharp.nativeassets.win32\@(_SkiaSharpPackage->'%(NuGetPackageVersion)'->Distinct())\THIRD-PARTY-NOTICES.txt</_SkiaSharpNotices>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_DotNetNotices)')" Text="The .NET runtime's third-party notices aren't at $(_DotNetNotices)." />
+    <Error Condition="!Exists('$(_SkiaSharpNotices)')" Text="Skia's and HarfBuzz's third-party notices aren't at $(_SkiaSharpNotices)." />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_DotNetNotices)" LogicalName="Notices/DotNet.txt" />
+      <EmbeddedResource Include="$(_SkiaSharpNotices)" LogicalName="Notices/SkiaSharp.txt" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="GenerateThirdPartyLicenses"
           BeforeTargets="CoreCompile"
           Inputs="$(ProjectAssetsFile);@(LicenseText)"

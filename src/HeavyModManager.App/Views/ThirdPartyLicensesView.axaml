@@ -23,6 +23,7 @@
                             <Expander.Header>
                                 <DockPanel>
                                     <Border DockPanel.Dock="Right"
+                                            IsVisible="{Binding License, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                             VerticalAlignment="Center"
                                             Padding="12,2"
                                             CornerRadius="999"
@@ -31,7 +32,9 @@
                                     </Border>
                                     <StackPanel>
                                         <TextBlock Classes="title" Text="{Binding Name}" />
-                                        <TextBlock Classes="mono muted" Text="{Binding Version}" />
+                                        <TextBlock Classes="mono muted"
+                                                   Text="{Binding Version}"
+                                                   IsVisible="{Binding Version, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     </StackPanel>
                                 </DockPanel>
                             </Expander.Header>

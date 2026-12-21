@@ -73,7 +73,7 @@
     <value>Third-party licenses</value>
   </data>
   <data name="ThirdPartyLicensesSubtitle" xml:space="preserve">
-    <value>Libraries bundled with Heavy Mod Manager.</value>
+    <value>Libraries and fonts bundled with Heavy Mod Manager.</value>
   </data>
   <data name="DialogClose" xml:space="preserve">
     <value>Close</value>
