@@ -7,7 +7,25 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishAot>true</PublishAot>
     <NeutralLanguage>en</NeutralLanguage>
+    <!-- releases pass a date version, like -p:Version=2027.03.14 -->
+    <Version>0.0.0-dev</Version>
   </PropertyGroup>
+
+  <!-- the commit's date, not the build's, so the same commit always builds the same assembly -->
+  <Target Name="AddCommitDate" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git log -1 --format=%25%25cI"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          StandardOutputImportance="low"
+          StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="CommitDate" />
+      <Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
+    </Exec>
+    <ItemGroup Condition="'$(_GitExitCode)' == '0'">
+      <AssemblyMetadata Include="CommitDate" Value="$(CommitDate)" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
