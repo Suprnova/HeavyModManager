@@ -3,6 +3,10 @@
     <Project Path="src/HeavyModManager.App/HeavyModManager.App.csproj" />
     <Project Path="src/HeavyModManager.Core/HeavyModManager.Core.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HeavyModManager.App.Tests/HeavyModManager.App.Tests.csproj" />
+    <Project Path="tests/HeavyModManager.Core.Tests/HeavyModManager.Core.Tests.csproj" />
+  </Folder>
   <Project Path="HipHopTool/HipHopFile/HipHopFile.csproj" />
   <Project Path="HeavyModManager/HeavyModManager.csproj" />
   <Project Path="Updater/Updater.csproj" />

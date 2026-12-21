@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="..\src\Directory.Packages.props" />
+
+  <ItemGroup>
+    <PackageVersion Include="Avalonia.Headless.XUnit" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- Avalonia.Headless.XUnit requires xUnit.net v3 below 4.0 -->
+    <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+</Project>

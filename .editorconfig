@@ -1,19 +1,21 @@
 root = true
 
-[*]
+# Only the projects under src/ and tests/ follow these rules; the legacy projects keep their own style.
+
+[{src,tests}/**]
 end_of_line = lf
 indent_style = space
 insert_final_newline = true
 trim_trailing_whitespace = true
 charset = utf-8
 
-[*.{csproj,props,targets,json,resx}]
+[{src,tests}/**.{csproj,props,targets,json,resx}]
 indent_size = 2
 
-[*.{axaml,manifest}]
+[{src,tests}/**.{axaml,manifest}]
 indent_size = 4
 # C# files
-[*.cs]
+[{src,tests}/**.cs]
 
 #### Core EditorConfig Options ####
 
@@ -255,9 +257,16 @@ dotnet_naming_style.begins_with_i.capitalization = pascal_case
 dotnet_diagnostic.IDE0130.severity = none
 
 # Views are created by compiled XAML, which the analyzer cannot see.
-[*.axaml.cs]
+[{src,tests}/**.axaml.cs]
 dotnet_diagnostic.CA1812.severity = none
 
 # The app resumes on the UI thread after an await, so it must not use ConfigureAwait(false).
-[HeavyModManager.App/**.cs]
+[src/HeavyModManager.App/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+
+# Test names separate their parts with underscores, xUnit needs public test classes,
+# and xUnit's own analyzer forbids ConfigureAwait(false) in tests.
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA2007.severity = none

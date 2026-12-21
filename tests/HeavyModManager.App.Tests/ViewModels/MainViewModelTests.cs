@@ -1,0 +1,57 @@
+using HeavyModManager.App.ViewModels;
+using HeavyModManager.Core.Games;
+
+namespace HeavyModManager.App.Tests.ViewModels;
+
+public class MainViewModelTests
+{
+    private readonly MainViewModel viewModel = new();
+
+    private NavItem ItemFor(Type pageType) =>
+        viewModel.PrimaryItems.Concat(viewModel.SecondaryItems).Single(item => item.Page.GetType() == pageType);
+
+    [Fact]
+    public void Games_InPicker_ListEveryGameButUnknown() =>
+        Assert.Equal(Enum.GetValues<Game>().Where(game => game is not Game.Unknown), viewModel.Games);
+
+    [Fact]
+    public void Platforms_InPicker_ListEveryPlatformButUnknown() =>
+        Assert.Equal(Enum.GetValues<Platform>().Where(platform => platform is not Platform.Unknown), viewModel.Platforms);
+
+    [Theory]
+    [InlineData(typeof(HomeViewModel), true)]
+    [InlineData(typeof(LibraryViewModel), true)]
+    [InlineData(typeof(CreatorViewModel), false)]
+    [InlineData(typeof(BasesViewModel), false)]
+    [InlineData(typeof(SettingsViewModel), false)]
+    public void Navigate_ToPage_ShowsTopBarOnlyOnGamePages(Type pageType, bool hasTopBar)
+    {
+        viewModel.NavigateCommand.Execute(ItemFor(pageType));
+
+        Assert.Equal(hasTopBar, viewModel.HasTopBar);
+    }
+
+    [Theory]
+    [InlineData(typeof(HomeViewModel), true)]
+    [InlineData(typeof(LibraryViewModel), false)]
+    [InlineData(typeof(SettingsViewModel), false)]
+    public void Navigate_ToPage_ShowsSearchOnlyOnHome(Type pageType, bool hasSearch)
+    {
+        viewModel.NavigateCommand.Execute(ItemFor(pageType));
+
+        Assert.Equal(hasSearch, viewModel.HasSearch);
+    }
+
+    [Theory]
+    [InlineData(nameof(MainViewModel.HasTopBar))]
+    [InlineData(nameof(MainViewModel.HasSearch))]
+    public void Navigate_ToAnotherPage_RaisesPropertyChanged(string propertyName)
+    {
+        List<string?> changed = [];
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.NavigateCommand.Execute(ItemFor(typeof(SettingsViewModel)));
+
+        Assert.Contains(propertyName, changed);
+    }
+}
