@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\LICENSE;..\..\README.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- public so AXAML's {x:Static} can reach it -->
     <EmbeddedResource Update="Lang\Strings.resx">
       <Generator>MSBuild:Compile</Generator>
@@ -30,6 +34,36 @@
           BeforeTargets="CoreCompile"
           DependsOnTargets="PrepareResources"
           Condition="'$(DesignTimeBuild)' == 'true'" />
+
+  <!--
+    license compliance. nuget-license generates ThirdPartyLicenses.json, and fails the build if any package
+    doesn't have its license text in Licenses/. fetch license texts with a tool like REUSE for consistency
+  -->
+  <PropertyGroup>
+    <ThirdPartyLicensesFile>$(BaseIntermediateOutputPath)ThirdPartyLicenses.json</ThirdPartyLicensesFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <LicenseText Include="Licenses\*.txt" />
+    <EmbeddedResource Include="@(LicenseText)" LogicalName="Licenses/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(ThirdPartyLicensesFile)" LogicalName="ThirdPartyLicenses.json" />
+  </ItemGroup>
+
+  <Target Name="GenerateThirdPartyLicenses"
+          BeforeTargets="CoreCompile"
+          Inputs="$(ProjectAssetsFile);@(LicenseText)"
+          Outputs="$(ThirdPartyLicensesFile)"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="dotnet tool restore" WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="low" />
+    <Exec Command="dotnet tool run nuget-license -i &quot;$(MSBuildProjectFullPath)&quot; -t --exclude-publish-false -a &quot;@(LicenseText->'%(Filename)', ';')&quot; -ignore &quot;Avalonia.BuildServices;AvaloniaUI.DiagnosticsSupport&quot; -o JsonPretty -fo &quot;$(ThirdPartyLicensesFile).tmp&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_NuGetLicenseExitCode" />
+    </Exec>
+    <Error Condition="'$(_NuGetLicenseExitCode)' != '0'"
+           Text="A package has a license with no text in Licenses/, or none at all. See ValidationErrors in $(ThirdPartyLicensesFile).tmp." />
+    <Move SourceFiles="$(ThirdPartyLicensesFile).tmp" DestinationFiles="$(ThirdPartyLicensesFile)" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
