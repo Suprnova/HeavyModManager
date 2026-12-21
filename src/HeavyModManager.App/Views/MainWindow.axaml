@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:lang="using:HeavyModManager.App.Lang"
         xmlns:vm="using:HeavyModManager.App.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -8,7 +9,7 @@
         x:ClassModifier="internal"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/icon.ico"
-        Title="Heavy Mod Manager"
+        Title="{x:Static lang:Strings.AppTitle}"
         Width="1440" Height="900"
         MinWidth="1280" MinHeight="720"
         WindowStartupLocation="CenterScreen">

@@ -7,7 +7,7 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 charset = utf-8
 
-[*.{csproj,props,targets,json}]
+[*.{csproj,props,targets,json,resx}]
 indent_size = 2
 
 [*.{axaml,manifest}]
