@@ -1,0 +1,81 @@
+using HeavyModManager.Core.Games;
+using System.Buffers.Binary;
+using System.Text;
+
+namespace HeavyModManager.Core.Discs;
+
+/// <summary>
+/// Reads the parts of a GameCube disc that its images and extracted folders share.
+/// </summary>
+internal static class GameCubeHeader
+{
+    /// <summary>The size of <c>boot.bin</c>, the disc's header.</summary>
+    public const int BootSize = 0x440;
+
+    /// <summary>The size of the header of <c>main.dol</c>, the game's executable.</summary>
+    public const int DolHeaderSize = 0x100;
+
+    private const uint Magic = 0xC2339F3D;
+
+    // The SDK's sample ID, which other prototypes can share. Its letters don't give a game or a region.
+    private const string RatProtoId = "RELSAB";
+
+    private const int DolSectionCount = 18;
+
+    /// <summary>
+    /// Identifies a disc.
+    /// </summary>
+    /// <param name="boot">The contents of <c>boot.bin</c>.</param>
+    /// <exception cref="InvalidDataException">The header isn't a GameCube disc's.</exception>
+    public static DiscId ReadId(ReadOnlySpan<byte> boot)
+    {
+        if (boot.Length != BootSize || ReadUInt32(boot, 0x1C) is not Magic)
+            throw new InvalidDataException("This isn't a GameCube disc.");
+
+        string rawId = Encoding.Latin1.GetString(boot[..6]);
+        return new(GetGame(rawId, discNumber: boot[6]), Platform.GameCube, GetRegion(rawId), Revision: boot[7], rawId);
+    }
+
+    /// <summary>
+    /// Works out the size of <c>main.dol</c> from its sections, because a disc doesn't record it.
+    /// </summary>
+    /// <param name="dolHeader">The first <see cref="DolHeaderSize"/> bytes of <c>main.dol</c>.</param>
+    public static long GetDolSize(ReadOnlySpan<byte> dolHeader)
+    {
+        long size = DolHeaderSize;
+        for (int section = 0; section < DolSectionCount; section++)
+            size = Math.Max(size, (long)ReadUInt32(dolHeader, section * 4) + ReadUInt32(dolHeader, 0x90 + (section * 4)));
+
+        return size;
+    }
+
+    public static uint ReadUInt32(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
+
+    // GU3 and GU4 are THQ's "2 Games in 1" sets, whose discs share an ID.
+    private static Game GetGame(string rawId, int discNumber) => (rawId[..3], discNumber) switch
+    {
+        ("GIH", _) => Game.Scooby,
+        ("GQP", _) => Game.Bfbb,
+        ("GGV", _) => Game.Movie,
+        ("GIC", _) => Game.Incredibles,
+        ("GIQ", _) => Game.Underminer,
+        ("GU3" or "GU4", 0) => Game.Movie,
+        ("GU4", 1) => Game.Bfbb,
+        _ when rawId is RatProtoId => Game.RatProto,
+        _ => Game.Unknown,
+    };
+
+    private static Region GetRegion(string rawId) => rawId[3] switch
+    {
+        _ when rawId is RatProtoId => Region.Usa,
+        'E' => Region.Usa,
+        'P' or 'X' or 'Y' => Region.Europe,
+        'F' => Region.France,
+        'D' => Region.Germany,
+        'I' => Region.Italy,
+        'J' => Region.Japan,
+        'H' => Region.Netherlands,
+        'S' => Region.Spain,
+        _ => Region.Unknown,
+    };
+}
