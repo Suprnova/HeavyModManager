@@ -117,4 +117,17 @@
   <data name="DialogClose" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="DataFolderReadme" xml:space="preserve">
+    <value>This folder holds the games and mods that Heavy Mod Manager has imported.
+
+bases/      Each imported game, at its real paths. Look around, and copy files out freely.
+recovered/  Files of yours that were in a game's folder when it was deleted.
+
+Don't edit files in here. They're protected, because games and mods share them.
+Copy a file somewhere else, and edit the copy.
+
+Everything else belongs to the app. Deleting it can mean importing your games again.
+</value>
+    <comment>README.txt in the data folder. "bases/" and "recovered/" are real folder names, so they stay the same in every language.</comment>
+  </data>
 </root>

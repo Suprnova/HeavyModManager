@@ -11,6 +11,8 @@ namespace HeavyModManager.Core.Games;
 public sealed partial class GameRepository
 {
     private readonly string dataFolder;
+    private readonly string readme;
+    private readonly string readmePath;
     private readonly string recordsFolder;
     private readonly string basesFolder;
     private readonly StagingFolder staging;
@@ -21,14 +23,19 @@ public sealed partial class GameRepository
     /// Creates a repository for a data folder, which doesn't have to exist yet.
     /// </summary>
     /// <param name="dataFolder">The path of the data folder.</param>
-    public GameRepository(string dataFolder)
-        : this(dataFolder, GetFreeSpace)
+    /// <param name="readme">What <c>README.txt</c> in the data folder tells the player, in their language.</param>
+    public GameRepository(string dataFolder, string readme)
+        : this(dataFolder, readme, GetFreeSpace)
     {
     }
 
-    internal GameRepository(string dataFolder, Func<string, long> getFreeSpace)
+    internal GameRepository(string dataFolder, string readme, Func<string, long> getFreeSpace)
     {
+        ArgumentNullException.ThrowIfNull(readme);
+
         this.dataFolder = Path.GetFullPath(dataFolder);
+        this.readme = readme.ReplaceLineEndings();
+        readmePath = Path.Combine(this.dataFolder, "README.txt");
         this.getFreeSpace = getFreeSpace;
         recordsFolder = Path.Combine(this.dataFolder, "manifests", "bases");
         basesFolder = Path.Combine(this.dataFolder, "bases");
@@ -44,6 +51,7 @@ public sealed partial class GameRepository
     /// </summary>
     /// <remarks>
     /// The base is recorded only once all of its files are stored, so a failed or cancelled import never leaves an incomplete one.
+    /// It also gets a folder in <c>bases/</c> that shows its files, if the drive has hard links. The import succeeds even if that folder can't be made.
     /// </remarks>
     /// <param name="path">The path of the image, or of the folder that holds <c>sys/</c> and <c>files/</c>.</param>
     /// <param name="progress">Told about progress at most once per percent, starting when the wait is over.</param>
@@ -98,13 +106,14 @@ public sealed partial class GameRepository
     /// Deletes a base and the stored files that nothing else needs, waiting for any other change to the data folder to finish first.
     /// </summary>
     /// <remarks>
+    /// Files the player added to the base's folder, or changed there, are moved to <c>recovered/</c>.
     /// While another base is unreadable, the stored files stay until <see cref="CleanUpAsync"/> runs after it's repaired or deleted.
     /// </remarks>
     /// <param name="id">The ID of the base, which can be an unreadable one.</param>
     /// <param name="cancellationToken">Stops waiting. A deletion that has started always finishes.</param>
     /// <returns>A task that completes when the base is deleted.</returns>
     /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record.</exception>
-    /// <exception cref="IOException">The record can't be deleted.</exception>
+    /// <exception cref="IOException">The record or a file in the base's folder is in use. The base may still exist, and can be deleted again.</exception>
     /// <exception cref="UnauthorizedAccessException">The data folder isn't writable.</exception>
     public Task DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
@@ -116,6 +125,9 @@ public sealed partial class GameRepository
             async () =>
             {
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+
+                // The record goes last, so a deletion that fails can be tried again.
+                DeleteFolder(id, TryRead(id).Base?.Manifest);
                 if (File.Exists(GetRecordPath(id)))
                     File.Delete(GetRecordPath(id));
 
@@ -127,6 +139,9 @@ public sealed partial class GameRepository
     /// <summary>
     /// Deletes what crashed or cancelled operations left behind, unless the data folder is being changed. Meant for when the app starts.
     /// </summary>
+    /// <remarks>
+    /// This also updates <c>README.txt</c> if the app's text for it has changed, but doesn't bring back one the player deleted.
+    /// </remarks>
     /// <returns><see langword="true"/> if the cleanup ran; <see langword="false"/> if another operation holds the <see cref="DataFolderLock"/>.</returns>
     /// <exception cref="IOException">The data folder can't be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The data folder isn't accessible.</exception>
@@ -141,6 +156,9 @@ public sealed partial class GameRepository
                 return false;
 
             staging.Clear();
+            if (File.Exists(readmePath))
+                WriteReadme();
+
             Sweep();
             return true;
         });
@@ -166,13 +184,16 @@ public sealed partial class GameRepository
         if (existing is not null)
         {
             // The ID holds only part of the identity, so a disc can be made to share one.
-            return existing.Manifest.Identity == manifest.Identity
-                ? new AlreadyImported(existing)
-                : throw new InvalidDataException($"The disc has the same ID as another base, \"{imported.Id}\".");
+            if (existing.Manifest.Identity != manifest.Identity)
+                throw new InvalidDataException($"The disc has the same ID as another base, \"{imported.Id}\".");
+
+            CreateFolder(existing);
+            return new AlreadyImported(existing);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         Write(imported);
+        CreateFolder(imported);
         return new Imported(imported);
     }
 
@@ -267,6 +288,62 @@ public sealed partial class GameRepository
             File.Delete(stagedPath);
         }
     }
+
+    // The base is complete without its folder, so a failure here doesn't fail the import.
+    private void CreateFolder(Base value)
+    {
+        WriteReadme();
+        try
+        {
+            // Without hard links, the folder would be a second full copy.
+            if (staging.SupportsHardLinks())
+                GetFolder(value.Id).Create(value.Manifest);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // The app's own file has an object's modified time. With any other, the player wrote or edited it.
+    private void WriteReadme()
+    {
+        string stagedPath = staging.GetNewPath();
+        try
+        {
+            FileInfo file = new(readmePath);
+            if (file.Exists && (!ObjectStore.HasObjectTime(file) || File.ReadAllText(readmePath) == readme))
+                return;
+
+            File.WriteAllText(stagedPath, readme);
+            ObjectStore.SetObjectTime(stagedPath);
+            File.Move(stagedPath, readmePath, overwrite: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Nothing depends on it, and the next import or start tries again.
+        }
+        finally
+        {
+            StagingFolder.TryDelete(stagedPath);
+        }
+    }
+
+    // A folder left in bases/ would look like a base that lost its record.
+    private void DeleteFolder(string id, Manifest? manifest)
+    {
+        if (GetFolder(id).Delete(manifest))
+            return;
+
+        string recoveredFolder = Path.Combine(dataFolder, "recovered");
+        Directory.CreateDirectory(recoveredFolder);
+        string destination = Path.Combine(recoveredFolder, id);
+        for (int copy = 2; Path.Exists(destination); copy++)
+            destination = Path.Combine(recoveredFolder, $"{id} ({copy})");
+
+        Directory.Move(Path.Combine(basesFolder, id), destination);
+    }
+
+    private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
 
     private string GetRecordPath(string id) => Path.Combine(recordsFolder, $"{id}.json");
 

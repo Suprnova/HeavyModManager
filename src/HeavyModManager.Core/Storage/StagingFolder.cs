@@ -33,6 +33,30 @@ internal sealed class StagingFolder(string dataFolder)
     }
 
     /// <summary>
+    /// Checks whether the data folder's drive has hard links, by making one.
+    /// </summary>
+    public bool SupportsHardLinks()
+    {
+        string target = GetNewPath();
+        string link = GetNewPath();
+        try
+        {
+            File.WriteAllBytes(target, []);
+            new FileInfo(link).CreateAsHardLink(target);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            TryDelete(link);
+            TryDelete(target);
+        }
+    }
+
+    /// <summary>
     /// Deletes a file, or leaves it for the next cleanup if another program is using it.
     /// </summary>
     public static void TryDelete(string file)

@@ -1,7 +1,6 @@
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
-using System.Diagnostics;
 using System.Security.Cryptography;
 
 namespace HeavyModManager.Core.Tests.Discs;
@@ -210,7 +209,7 @@ public sealed class DiscTests : IDisposable
         string target = Path.Combine(folder.FullPath, "private");
         Directory.Move(Path.Combine(path, "files"), target);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(path, link))!);
-        await CreateLinkAsync(Path.GetFullPath(Path.Combine(path, link)), target);
+        await Links.CreateAsync(Path.GetFullPath(Path.Combine(path, link)), target);
 
         Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
     }
@@ -280,17 +279,6 @@ public sealed class DiscTests : IDisposable
         }
 
         return root;
-    }
-
-    // Windows needs special rights for a symbolic link, but not for a junction.
-    private static async Task CreateLinkAsync(string path, string target)
-    {
-        if (OperatingSystem.IsWindows())
-            await Process.RunAndCaptureTextAsync("cmd", ["/c", "mklink", "/J", path, target], cancellationToken: TestContext.Current.CancellationToken);
-        else
-            Directory.CreateSymbolicLink(path, target);
-
-        Assert.True(Directory.Exists(path));
     }
 
     private static async Task<Manifest> GetManifestAsync(IDisc disc)

@@ -53,7 +53,10 @@ public sealed class Manifest
     /// </summary>
     public ContentHash Identity { get; }
 
-    private static IEnumerable<string> ParentFolders(string path)
+    /// <summary>
+    /// Lists the folders a path is in, outermost first.
+    /// </summary>
+    internal static IEnumerable<string> ParentFolders(string path)
     {
         for (int i = 0; i < path.Length; i++)
         {

@@ -125,9 +125,22 @@ public sealed class ObjectStore(string dataFolder)
         return new(new(hash.GetHashAndReset()), size);
     }
 
-    private static void Protect(string path)
+    /// <summary>
+    /// Checks whether a file has the modified time that every object has. If it doesn't, something else wrote it.
+    /// </summary>
+    internal static bool HasObjectTime(FileInfo file) => file.LastWriteTimeUtc == modifiedTime;
+
+    /// <summary>
+    /// Gives a file the modified time that every object has.
+    /// </summary>
+    internal static void SetObjectTime(string path) => File.SetLastWriteTimeUtc(path, modifiedTime);
+
+    /// <summary>
+    /// Gives a file an object's modified time, and protects it from edits.
+    /// </summary>
+    internal static void Protect(string path)
     {
-        File.SetLastWriteTimeUtc(path, modifiedTime);
+        SetObjectTime(path);
 
         if (OperatingSystem.IsWindows())
             DenyWriting(new(path));

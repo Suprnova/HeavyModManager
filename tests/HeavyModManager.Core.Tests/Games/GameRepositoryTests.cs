@@ -16,12 +16,14 @@ public sealed class GameRepositoryTests : IDisposable
     public GameRepositoryTests()
     {
         store = new(DataFolder);
-        repository = new(DataFolder);
+        repository = new(DataFolder, "about this folder\n");
     }
 
     private static GameCubeImage OtherImage => new(("boot.HIP", [9, 9, 9], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0));
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
+
+    private string ReadmePath => Path.Combine(DataFolder, "README.txt");
 
     private string ObjectsFolder => Path.Combine(DataFolder, "objects");
 
@@ -205,7 +207,7 @@ public sealed class GameRepositoryTests : IDisposable
     {
         long total = (await ImportNewAsync(image)).Manifest.Entries.Values.Sum(entry => entry.Size);
         string data = Path.Combine(folder.FullPath, "full");
-        GameRepository full = new(data, _ => total - 5);
+        GameRepository full = new(data, "", _ => total - 5);
 
         ImportResult result = await full.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -216,6 +218,119 @@ public sealed class GameRepositoryTests : IDisposable
     [Fact]
     public async Task ImportAsync_MissingFile_ThrowsFileNotFoundException() =>
         await Assert.ThrowsAsync<FileNotFoundException>(() => repository.ImportAsync(DiscPath("missing.iso"), cancellationToken: TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task ImportAsync_NewDisc_MakesABrowsableFolderAndReadme()
+    {
+        Base imported = await ImportNewAsync(image);
+
+        Assert.All(imported.Manifest.Entries, entry => Assert.Equal(entry.Value.Size, new FileInfo(Path.Combine(FolderPath(imported), entry.Key)).Length));
+        Assert.Equal("about this folder" + Environment.NewLine, await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ImportAsync_SameDiscAfterItsFolderWasDeleted_MakesItAgain()
+    {
+        Base imported = await ImportNewAsync(image);
+        Directory.Move(FolderPath(imported), Path.Combine(folder.FullPath, "gone"));
+
+        Assert.IsType<AlreadyImported>(await ImportAsync(image));
+
+        Assert.True(File.Exists(Path.Combine(FolderPath(imported), "files", "boot.HIP")));
+    }
+
+    [Fact]
+    public async Task ImportAsync_FolderCannotBeMade_StillImports()
+    {
+        Directory.CreateDirectory(DataFolder);
+        await File.WriteAllTextAsync(Path.Combine(DataFolder, "bases"), "in the way", TestContext.Current.CancellationToken);
+
+        Assert.IsType<Imported>(await ImportAsync(image));
+
+        Assert.Single(repository.Load().Bases);
+    }
+
+    [Fact]
+    public async Task ImportAsync_ReadmeFromThePlayer_IsKept()
+    {
+        Directory.CreateDirectory(DataFolder);
+        await File.WriteAllTextAsync(ReadmePath, "mine", TestContext.Current.CancellationToken);
+
+        await ImportNewAsync(image);
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ImportAsync_ReadmeThePlayerEdited_IsKept()
+    {
+        await ImportNewAsync(image);
+        await File.AppendAllTextAsync(ReadmePath, "my notes", TestContext.Current.CancellationToken);
+        string edited = await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken);
+
+        await ImportNewAsync(OtherImage);
+
+        Assert.Equal(edited, await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ImportAsync_ReadmeInAnotherLanguage_IsReplacedEveryTime()
+    {
+        await ImportNewAsync(image);
+
+        foreach (string text in new[] { "lipu ni li toki e poki ni", "pri ĉi tiu dosierujo" })
+        {
+            GameRepository translated = new(DataFolder, text);
+            await translated.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(text, await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BaseWithThePlayersFiles_MovesThemToRecovered()
+    {
+        string[] recovered = ["", " (2)"];
+        foreach (string suffix in recovered)
+        {
+            Base imported = await ImportNewAsync(image);
+            await File.WriteAllTextAsync(Path.Combine(FolderPath(imported), "notes.txt"), "mine", TestContext.Current.CancellationToken);
+
+            await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
+
+            string kept = Path.Combine(DataFolder, "recovered", imported.Id + suffix);
+            Assert.Equal([Path.Combine(kept, "notes.txt")], Directory.GetFileSystemEntries(kept));
+            Assert.False(Directory.Exists(FolderPath(imported)));
+            Assert.Empty(repository.Load().Unreadable);
+            Assert.Empty(StoredObjects());
+        }
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BaseWithoutARecord_RemovesItsFolderAndObjects()
+    {
+        Base imported = await ImportNewAsync(image);
+        File.Delete(RecordPath(imported));
+
+        await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(Directory.Exists(FolderPath(imported)));
+        Assert.Empty(StoredObjects());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_FileInUse_KeepsTheRecordForAnotherTry()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows stops a file in use from being deleted.");
+        Base imported = await ImportNewAsync(image);
+        using (new FileStream(Path.Combine(FolderPath(imported), "files", "boot.HIP"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            await Assert.ThrowsAnyAsync<IOException>(() => repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken));
+
+        Assert.Equal([imported.Id], repository.Load().Bases.Select(found => found.Id));
+
+        await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
+        Assert.Empty(StoredObjects());
+    }
 
     [Fact]
     public async Task ImportAsync_RecordFromANewerVersion_IsLeftAlone()
@@ -355,6 +470,53 @@ public sealed class GameRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task CleanUpAsync_ReadmeInAnotherLanguage_IsReplaced()
+    {
+        await ImportNewAsync(image);
+        GameRepository translated = new(DataFolder, "lipu ni li toki e poki ni");
+
+        await translated.CleanUpAsync();
+
+        Assert.Equal("lipu ni li toki e poki ni", await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_ReadmeThePlayerEdited_IsKept()
+    {
+        await ImportNewAsync(image);
+        await File.WriteAllTextAsync(ReadmePath, "mine", TestContext.Current.CancellationToken);
+
+        await repository.CleanUpAsync();
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_ReadmeThePlayerDeleted_StaysDeleted()
+    {
+        await ImportNewAsync(image);
+        File.Delete(ReadmePath);
+
+        await repository.CleanUpAsync();
+
+        Assert.False(File.Exists(ReadmePath));
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_ReadmeInUse_StillCleansUp()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows stops a file in use from being replaced.");
+        Base imported = await ImportNewAsync(image);
+        await store.AddAsync(new MemoryStream([7, 7, 7]), TestContext.Current.CancellationToken);
+        GameRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+        using FileStream open = new(ReadmePath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.True(await translated.CleanUpAsync());
+
+        Assert.Equal(ObjectPaths(imported), StoredObjects());
+    }
+
+    [Fact]
     public async Task CleanUpAsync_LeftoversOfACrash_AreDeleted()
     {
         Base imported = await ImportNewAsync(image);
@@ -409,12 +571,12 @@ public sealed class GameRepositoryTests : IDisposable
         Base imported = await ImportNewAsync(image);
         if (folderRemains)
         {
-            Directory.CreateDirectory(Path.Combine(DataFolder, "bases", imported.Id));
             File.Delete(RecordPath(imported));
         }
         else
         {
             Directory.Move(Path.Combine(DataFolder, "manifests"), Path.Combine(folder.FullPath, "lost"));
+            Directory.Move(Path.Combine(DataFolder, "bases"), Path.Combine(folder.FullPath, "lost-bases"));
         }
 
         await repository.CleanUpAsync();
@@ -456,6 +618,8 @@ public sealed class GameRepositoryTests : IDisposable
     }
 
     private string DiscPath(string name) => Path.Combine(folder.FullPath, name);
+
+    private string FolderPath(Base value) => Path.Combine(DataFolder, "bases", value.Id);
 
     private string RecordPath(Base value) => Path.Combine(DataFolder, "manifests", "bases", $"{value.Id}.json");
 
