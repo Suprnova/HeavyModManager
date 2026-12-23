@@ -65,15 +65,21 @@ public sealed class GameCubeDisc : IDisc
     /// Opens an image and reads its list of files.
     /// </summary>
     /// <param name="path">The path of the image.</param>
-    /// <returns>The disc, which keeps the image open until it's disposed.</returns>
-    /// <exception cref="InvalidDataException">The image isn't a GameCube disc, or it's damaged or incomplete.</exception>
+    /// <returns>The disc, which keeps the image open until it's disposed, or <see langword="null"/> if the file isn't a GameCube disc image.</returns>
+    /// <exception cref="InvalidDataException">The image is damaged or incomplete.</exception>
     /// <exception cref="IOException">The image can't be read.</exception>
-    public static GameCubeDisc Open(string path)
+    public static GameCubeDisc? TryOpen(string path)
     {
         SafeFileHandle image = File.OpenHandle(path, options: FileOptions.Asynchronous);
         try
         {
-            return new(image);
+            byte[] start = new byte[GameCubeHeader.MagicEnd];
+            int read = RandomAccess.Read(image, start, 0);
+            if (GameCubeHeader.IsDisc(start.AsSpan(0, read)))
+                return new(image);
+
+            image.Dispose();
+            return null;
         }
         catch
         {

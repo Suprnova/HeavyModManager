@@ -2,4 +2,8 @@
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HeavyModManager.Core.Tests" />
+  </ItemGroup>
 </Project>

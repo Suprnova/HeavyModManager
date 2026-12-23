@@ -1,0 +1,27 @@
+namespace HeavyModManager.Core.Games;
+
+/// <summary>
+/// The outcome of <see cref="GameRepository.ImportAsync"/>.
+/// </summary>
+public closed record ImportResult;
+
+/// <summary>The game was imported.</summary>
+/// <param name="Base">The new base.</param>
+public sealed record Imported(Base Base) : ImportResult;
+
+/// <summary>A base with exactly the same files exists. Any of its files that were missing from the store have been restored.</summary>
+/// <param name="Base">The existing base.</param>
+public sealed record AlreadyImported(Base Base) : ImportResult;
+
+/// <summary>The file or folder isn't in a format that can be imported.</summary>
+public sealed record UnsupportedFormat : ImportResult;
+
+/// <summary>The disc isn't one of the games that mods can target.</summary>
+public sealed record NotAGame : ImportResult;
+
+/// <summary>The disc is damaged, incomplete, or has contents that aren't safe to import.</summary>
+public sealed record Damaged : ImportResult;
+
+/// <summary>The data folder's drive doesn't have room for the disc's files.</summary>
+/// <param name="MissingBytes">How much more free space is needed.</param>
+public sealed record NotEnoughSpace(long MissingBytes) : ImportResult;

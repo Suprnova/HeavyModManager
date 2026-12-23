@@ -8,17 +8,23 @@ namespace HeavyModManager.Core.Discs;
 public sealed class FolderDisc : IDisc
 {
     private static readonly string[] discFolders = ["sys", "files"];
+    private static readonly string[] systemFiles = ["sys/boot.bin", "sys/bi2.bin", "sys/apploader.img", "sys/main.dol", "sys/fst.bin"];
 
-    private FolderDisc(string folder)
+    private FolderDisc(string folder, byte[] boot)
     {
-        FileInfo boot = new(Path.Combine(folder, "sys", "boot.bin"));
-        Id = GameCubeHeader.ReadId(boot is { Exists: true, Length: GameCubeHeader.BootSize } ? File.ReadAllBytes(boot.FullName) : []);
+        if (!Directory.Exists(Path.Combine(folder, "files")))
+            throw new InvalidDataException($"\"{folder}\" has no \"files\" folder.");
+
+        Id = GameCubeHeader.ReadId(boot);
         Files =
         [
             .. discFolders
                 .SelectMany(name => EnumerateFiles(new(Path.Combine(folder, name))))
                 .Select(file => CreateFile(Path.GetRelativePath(folder, file.FullName).Replace(Path.DirectorySeparatorChar, '/'), file)),
         ];
+
+        if (systemFiles.Except(Files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
+            throw new InvalidDataException($"\"{folder}\" has no \"{missing}\".");
     }
 
     /// <inheritdoc/>
@@ -31,10 +37,20 @@ public sealed class FolderDisc : IDisc
     /// Opens a folder and lists its files.
     /// </summary>
     /// <param name="path">The path of the folder that holds <c>sys/</c> and <c>files/</c>.</param>
-    /// <returns>The disc.</returns>
-    /// <exception cref="InvalidDataException">The folder isn't a GameCube disc, contains a link, or has an incomplete executable.</exception>
-    /// <exception cref="IOException">A file can't be read, or <c>files/</c> is missing.</exception>
-    public static FolderDisc Open(string path) => new(path);
+    /// <returns>The disc, or <see langword="null"/> if the folder isn't an extracted GameCube disc.</returns>
+    /// <exception cref="InvalidDataException">The disc is damaged or incomplete, or contains a link.</exception>
+    /// <exception cref="IOException">A file can't be read.</exception>
+    public static FolderDisc? TryOpen(string path)
+    {
+        FileInfo file = new(Path.Combine(path, "sys", "boot.bin"));
+        if (!file.Exists)
+            return null;
+        if (file.Length is not GameCubeHeader.BootSize)
+            throw new InvalidDataException($"\"{file.FullName}\" is damaged.");
+
+        byte[] boot = File.ReadAllBytes(file.FullName);
+        return GameCubeHeader.IsDisc(boot) ? new(path, boot) : null;
+    }
 
     /// <summary>
     /// Does nothing, because a folder isn't kept open.

@@ -22,7 +22,7 @@ public sealed class DiscTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public void Open_Image_ListsEveryFileInItsFolder()
+    public void TryOpen_Image_ListsEveryFileInItsFolder()
     {
         using GameCubeDisc disc = OpenImage();
 
@@ -81,7 +81,6 @@ public sealed class DiscTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0x1C, 0u)]
     [InlineData(0x420, 0xFFFFFF00u)]
     [InlineData(0x424, 0xFFFFFF00u)]
     [InlineData(0x428, 0u)]
@@ -97,7 +96,7 @@ public sealed class DiscTests : IDisposable
     [InlineData(GameCubeImage.FileTableOffset + 24 + 8, 2u)]
     [InlineData(GameCubeImage.FileTableOffset + 24 + 8, 8u)]
     [InlineData(GameCubeImage.FileTableOffset + 48 + 8, 7u)]
-    public void Open_DamagedImage_ThrowsInvalidDataException(int offset, uint value)
+    public void TryOpen_DamagedImage_ThrowsInvalidDataException(int offset, uint value)
     {
         image.Write(offset, value);
 
@@ -108,7 +107,7 @@ public sealed class DiscTests : IDisposable
     [InlineData("GQP/..")]
     [InlineData("GQPE\0\0")]
     [InlineData("gqpe78")]
-    public void Open_ImpossibleId_ThrowsInvalidDataException(string rawId)
+    public void TryOpen_ImpossibleId_ThrowsInvalidDataException(string rawId)
     {
         image.WriteId(rawId);
 
@@ -123,18 +122,18 @@ public sealed class DiscTests : IDisposable
     [InlineData("boot.HIP:stream")]
     [InlineData("NUL")]
     [InlineData("")]
-    public void Open_UnsafeName_ThrowsInvalidDataException(string name)
+    public void TryOpen_UnsafeName_ThrowsInvalidDataException(string name)
     {
         Assert.Throws<InvalidDataException>(() => OpenImage(new((name, [1], 0))));
         Assert.Throws<InvalidDataException>(() => OpenImage(new((name, null, 3), ("boot.HIP", [1], 0))));
     }
 
     [Fact]
-    public void Open_EndlesslyNestedFolders_ThrowsInvalidDataException() =>
+    public void TryOpen_EndlesslyNestedFolders_ThrowsInvalidDataException() =>
         Assert.Throws<InvalidDataException>(() => OpenImage(new([.. Enumerable.Repeat(("a", (byte[]?)null, 281), 280)])));
 
     [Fact]
-    public void Open_OverlappingFilesLargerThanTheImage_ThrowsInvalidDataException()
+    public void TryOpen_OverlappingFilesLargerThanTheImage_ThrowsInvalidDataException()
     {
         uint size = (uint)image.ToArray().Length;
         foreach (int entry in new[] { 1, 3 })
@@ -144,34 +143,34 @@ public sealed class DiscTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(0x20)]
     [InlineData(0x43F)]
     [InlineData(0x5005)]
-    public void Open_TruncatedImage_ThrowsInvalidDataException(int size)
+    public void TryOpen_TruncatedImage_ThrowsInvalidDataException(int size)
     {
         File.WriteAllBytes(ImagePath, image.ToArray()[..size]);
 
-        Assert.Throws<InvalidDataException>(() => GameCubeDisc.Open(ImagePath));
+        Assert.Throws<InvalidDataException>(() => GameCubeDisc.TryOpen(ImagePath));
     }
 
     [Fact]
-    public async Task Open_ExtractedFolder_MatchesTheImage()
+    public async Task TryOpen_ExtractedFolder_MatchesTheImage()
     {
         using GameCubeDisc disc = OpenImage();
-        using FolderDisc extracted = FolderDisc.Open(await ExtractAsync(disc));
+        using FolderDisc extracted = FolderDisc.TryOpen(await ExtractAsync(disc))!;
 
         Assert.Equal(disc.Id, extracted.Id);
         Assert.Equal((await GetManifestAsync(disc)).Identity, (await GetManifestAsync(extracted)).Identity);
     }
 
     [Fact]
-    public async Task Open_FolderWithPaddedExecutable_CutsThePadding()
+    public async Task TryOpen_FolderWithPaddedExecutable_CutsThePadding()
     {
         using GameCubeDisc disc = OpenImage();
         string path = await ExtractAsync(disc);
         await File.AppendAllBytesAsync(Path.Combine(path, "sys", "main.dol"), new byte[0x20], TestContext.Current.CancellationToken);
 
-        using FolderDisc extracted = FolderDisc.Open(path);
+        using FolderDisc extracted = FolderDisc.TryOpen(path)!;
 
         Assert.Equal((await GetManifestAsync(disc)).Identity, (await GetManifestAsync(extracted)).Identity);
     }
@@ -179,24 +178,24 @@ public sealed class DiscTests : IDisposable
     [Theory]
     [InlineData(0x80)]
     [InlineData(GameCubeImage.DolSize - 1)]
-    public async Task Open_FolderWithIncompleteExecutable_ThrowsInvalidDataException(int size)
+    public async Task TryOpen_FolderWithIncompleteExecutable_ThrowsInvalidDataException(int size)
     {
         using GameCubeDisc disc = OpenImage();
         string path = await ExtractAsync(disc);
         string dol = Path.Combine(path, "sys", "main.dol");
         await File.WriteAllBytesAsync(dol, image.ToArray()[GameCubeImage.DolOffset..(GameCubeImage.DolOffset + size)], TestContext.Current.CancellationToken);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(path));
+        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
     }
 
     [Fact]
-    public async Task Open_FolderWithOtherFilesBesideTheDisc_IgnoresThem()
+    public async Task TryOpen_FolderWithOtherFilesBesideTheDisc_IgnoresThem()
     {
         using GameCubeDisc disc = OpenImage();
         string path = await ExtractAsync(disc);
         await File.WriteAllTextAsync(Path.Combine(path, "notes.txt"), "mine", TestContext.Current.CancellationToken);
 
-        using FolderDisc extracted = FolderDisc.Open(path);
+        using FolderDisc extracted = FolderDisc.TryOpen(path)!;
 
         Assert.Equal(disc.Files.Count, extracted.Files.Count);
     }
@@ -204,7 +203,7 @@ public sealed class DiscTests : IDisposable
     [Theory]
     [InlineData("files/link")]
     [InlineData("files")]
-    public async Task Open_FolderWithALink_ThrowsInvalidDataException(string link)
+    public async Task TryOpen_FolderWithALink_ThrowsInvalidDataException(string link)
     {
         using GameCubeDisc disc = OpenImage();
         string path = await ExtractAsync(disc);
@@ -213,29 +212,61 @@ public sealed class DiscTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(path, link))!);
         await CreateLinkAsync(Path.GetFullPath(Path.Combine(path, link)), target);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(path));
+        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
     }
 
     [Fact]
-    public async Task Open_FolderWithOversizedHeader_ThrowsInvalidDataException()
+    public async Task TryOpen_FolderWithOversizedHeader_ThrowsInvalidDataException()
     {
         using GameCubeDisc disc = OpenImage();
         string path = await ExtractAsync(disc);
         await File.AppendAllBytesAsync(Path.Combine(path, "sys", "boot.bin"), new byte[1], TestContext.Current.CancellationToken);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(path));
+        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+    }
+
+    [Theory]
+    [InlineData("sys/main.dol")]
+    [InlineData("sys/fst.bin")]
+    public async Task TryOpen_FolderWithoutASystemFile_ThrowsInvalidDataException(string file)
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        File.Delete(Path.Combine(path, file));
+
+        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
     }
 
     [Fact]
-    public void Open_FolderWithoutADisc_ThrowsInvalidDataException() =>
-        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(folder.FullPath));
+    public async Task TryOpen_FolderWithoutGameFiles_ThrowsInvalidDataException()
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        Directory.Move(Path.Combine(path, "files"), Path.Combine(folder.FullPath, "moved"));
+
+        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+    }
+
+    [Fact]
+    public void TryOpen_FolderWithoutADisc_ReturnsNull() => Assert.Null(FolderDisc.TryOpen(folder.FullPath));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0x1F)]
+    [InlineData(0x6000)]
+    public void TryOpen_FileThatIsNotADisc_ReturnsNull(int size)
+    {
+        File.WriteAllBytes(ImagePath, new byte[size]);
+
+        Assert.Null(GameCubeDisc.TryOpen(ImagePath));
+    }
 
     private GameCubeDisc OpenImage() => OpenImage(image);
 
     private GameCubeDisc OpenImage(GameCubeImage contents)
     {
         File.WriteAllBytes(ImagePath, contents.ToArray());
-        return GameCubeDisc.Open(ImagePath);
+        return GameCubeDisc.TryOpen(ImagePath)!;
     }
 
     private async Task<string> ExtractAsync(GameCubeDisc disc)

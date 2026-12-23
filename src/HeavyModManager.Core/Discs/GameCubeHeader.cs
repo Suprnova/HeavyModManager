@@ -16,6 +16,9 @@ internal static class GameCubeHeader
     /// <summary>The size of the header of <c>main.dol</c>, the game's executable.</summary>
     public const int DolHeaderSize = 0x100;
 
+    /// <summary>How much of a disc <see cref="IsDisc"/> needs.</summary>
+    public const int MagicEnd = 0x20;
+
     private const uint Magic = 0xC2339F3D;
 
     // The SDK's sample ID, which other prototypes can share. Its letters don't give a game or a region.
@@ -26,14 +29,20 @@ internal static class GameCubeHeader
     private static readonly SearchValues<byte> idCharacters = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"u8);
 
     /// <summary>
+    /// Checks whether data is the start of a GameCube disc.
+    /// </summary>
+    /// <param name="start">The first <see cref="MagicEnd"/> bytes, or more.</param>
+    public static bool IsDisc(ReadOnlySpan<byte> start) => start.Length >= MagicEnd && ReadUInt32(start, 0x1C) is Magic;
+
+    /// <summary>
     /// Identifies a disc.
     /// </summary>
     /// <param name="boot">The contents of <c>boot.bin</c>.</param>
-    /// <exception cref="InvalidDataException">The header isn't a GameCube disc's.</exception>
+    /// <exception cref="InvalidDataException">The header is damaged.</exception>
     public static DiscId ReadId(ReadOnlySpan<byte> boot)
     {
-        if (boot.Length != BootSize || ReadUInt32(boot, 0x1C) is not Magic || boot[..6].ContainsAnyExcept(idCharacters))
-            throw new InvalidDataException("This isn't a GameCube disc.");
+        if (boot.Length != BootSize || boot[..6].ContainsAnyExcept(idCharacters))
+            throw new InvalidDataException("The disc's header is damaged.");
 
         string rawId = Encoding.ASCII.GetString(boot[..6]);
         return new(GetGame(rawId, discNumber: boot[6]), Platform.GameCube, GetRegion(rawId), Revision: boot[7], rawId);

@@ -1,0 +1,54 @@
+using HeavyModManager.Core.Storage;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
+
+namespace HeavyModManager.Core.Games;
+
+/// <summary>
+/// A complete game that mods can be applied to.
+/// </summary>
+/// <param name="Id">The ID, which is the same for the same files on every machine, such as <c>bfbb-gc-usa-3f9a12cd</c>.</param>
+/// <param name="Name">The name shown to the player.</param>
+/// <param name="Disc">What the disc's header says it is.</param>
+/// <param name="Manifest">The game's files.</param>
+public sealed record Base(string Id, string Name, DiscId Disc, Manifest Manifest)
+{
+    /// <summary>
+    /// Creates a base, working out its ID from its files.
+    /// </summary>
+    /// <param name="name">The name shown to the player.</param>
+    /// <param name="disc">What the disc's header says it is.</param>
+    /// <param name="manifest">The game's files.</param>
+    /// <returns>The base.</returns>
+    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "IDs are lower case.")]
+    internal static Base Create(string name, DiscId disc, Manifest manifest)
+    {
+        string platform = disc.Platform switch
+        {
+            Platform.GameCube => "gc",
+            Platform.PlayStation2 => "ps2",
+            Platform.Xbox => "xbox",
+            _ => throw new ArgumentException("A base needs a known platform.", nameof(disc)),
+        };
+
+        return new($"{disc.Game}-{platform}-{disc.Region}-{manifest.Identity.ToString()[..8]}".ToLowerInvariant(), name, disc, manifest);
+    }
+}
+
+/// <summary>
+/// The contents of a base's JSON file.
+/// </summary>
+internal sealed record BaseRecord(int FormatVersion, Base Base)
+{
+    public const int CurrentFormatVersion = 1;
+}
+
+[JsonSourceGenerationOptions(
+    AllowDuplicateProperties = false,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    RespectNullableAnnotations = true,
+    RespectRequiredConstructorParameters = true,
+    UseStringEnumConverter = true,
+    WriteIndented = true)]
+[JsonSerializable(typeof(BaseRecord))]
+internal sealed partial class BaseJsonContext : JsonSerializerContext;
