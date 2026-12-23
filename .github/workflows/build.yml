@@ -33,8 +33,16 @@ jobs:
       - name: Run tests
         shell: pwsh
         run: |
-          & .\HeavyModManagerTest\bin\Release\net10.0-windows\HeavyModManagerTest.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $failed = $false
+          foreach ($tests in @(
+            '.\HeavyModManagerTest\bin\Release\net10.0-windows\HeavyModManagerTest.exe'
+            '.\tests\HeavyModManager.Core.Tests\bin\Release\net11.0\HeavyModManager.Core.Tests.exe'
+            '.\tests\HeavyModManager.App.Tests\bin\Release\net11.0\HeavyModManager.App.Tests.exe'
+          )) {
+            & $tests
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
       - name: Publish (HeavyModManager.App)
         run: dotnet publish src/HeavyModManager.App --configuration Release --runtime win-x64 --output publish/win-x64
       - uses: actions/upload-artifact@v4

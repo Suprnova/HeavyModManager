@@ -265,8 +265,9 @@ dotnet_diagnostic.CA1812.severity = none
 dotnet_diagnostic.CA2007.severity = none
 
 # Test names separate their parts with underscores, xUnit needs public test classes,
-# and xUnit's own analyzer forbids ConfigureAwait(false) in tests.
+# theories choose their own arguments, and xUnit's own analyzer forbids ConfigureAwait(false) in tests.
 [tests/**.cs]
+dotnet_diagnostic.CA1062.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA2007.severity = none
