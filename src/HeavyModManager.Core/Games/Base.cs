@@ -43,6 +43,11 @@ internal sealed record BaseRecord(int FormatVersion, Base Base)
     public const int CurrentFormatVersion = 1;
 }
 
+/// <summary>
+/// The part of a base's JSON file that every format has.
+/// </summary>
+internal sealed record BaseRecordVersion(int FormatVersion);
+
 [JsonSourceGenerationOptions(
     AllowDuplicateProperties = false,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -51,4 +56,5 @@ internal sealed record BaseRecord(int FormatVersion, Base Base)
     UseStringEnumConverter = true,
     WriteIndented = true)]
 [JsonSerializable(typeof(BaseRecord))]
+[JsonSerializable(typeof(BaseRecordVersion))]
 internal sealed partial class BaseJsonContext : JsonSerializerContext;

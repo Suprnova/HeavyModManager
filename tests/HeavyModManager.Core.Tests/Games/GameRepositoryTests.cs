@@ -6,6 +6,8 @@ namespace HeavyModManager.Core.Tests.Games;
 
 public sealed class GameRepositoryTests : IDisposable
 {
+    private const string NewerRecord = "{\"formatVersion\":2,\"game\":{}}";
+
     private readonly TempFolder folder = new();
     private readonly GameCubeImage image = new(("boot.HIP", [1, 2, 3], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0));
     private readonly ObjectStore store;
@@ -16,6 +18,8 @@ public sealed class GameRepositoryTests : IDisposable
         store = new(DataFolder);
         repository = new(DataFolder);
     }
+
+    private static GameCubeImage OtherImage => new(("boot.HIP", [9, 9, 9], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0));
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
@@ -71,11 +75,11 @@ public sealed class GameRepositoryTests : IDisposable
     {
         Base retail = await ImportNewAsync(image);
 
-        Base modded = await ImportNewAsync(new(("boot.HIP", [9, 9, 9], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0)));
+        Base modded = await ImportNewAsync(OtherImage);
 
         Assert.Equal(retail.Disc, modded.Disc);
         Assert.NotEqual(retail.Id, modded.Id);
-        Assert.Equal(retail.Manifest.Entries.Count + 1, Directory.GetFiles(ObjectsFolder, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(retail.Manifest.Entries.Count + 1, StoredObjects().Length);
     }
 
     [Fact]
@@ -213,6 +217,224 @@ public sealed class GameRepositoryTests : IDisposable
     public async Task ImportAsync_MissingFile_ThrowsFileNotFoundException() =>
         await Assert.ThrowsAsync<FileNotFoundException>(() => repository.ImportAsync(DiscPath("missing.iso"), cancellationToken: TestContext.Current.CancellationToken));
 
+    [Fact]
+    public async Task ImportAsync_RecordFromANewerVersion_IsLeftAlone()
+    {
+        Base imported = await ImportNewAsync(image);
+        await File.WriteAllTextAsync(RecordPath(imported), NewerRecord, TestContext.Current.CancellationToken);
+
+        Assert.IsType<NewerFormat>(await ImportAsync(image));
+
+        Assert.Equal(NewerRecord, await ReadRecordAsync(imported));
+    }
+
+    [Fact]
+    public void Load_NoDataFolder_ReturnsNothing()
+    {
+        BaseCatalog catalog = repository.Load();
+
+        Assert.Empty(catalog.Bases);
+        Assert.Empty(catalog.Unreadable);
+        Assert.False(Directory.Exists(DataFolder));
+    }
+
+    [Fact]
+    public async Task Load_SeveralBases_ReturnsThemSortedById()
+    {
+        Base retail = await ImportNewAsync(image);
+        Base modded = await ImportNewAsync(OtherImage);
+
+        BaseCatalog catalog = repository.Load();
+
+        Assert.Equal(new[] { retail.Id, modded.Id }.Order(StringComparer.Ordinal), catalog.Bases.Select(found => found.Id));
+        Assert.Equal(retail.Manifest.Identity, catalog.Bases.Single(found => found.Id == retail.Id).Manifest.Identity);
+        Assert.Empty(catalog.Unreadable);
+    }
+
+    [Theory]
+    [InlineData("", UnreadableBaseReason.Damaged)]
+    [InlineData("null", UnreadableBaseReason.Damaged)]
+    [InlineData("{\"formatVersion\":0}", UnreadableBaseReason.Damaged)]
+    [InlineData(NewerRecord, UnreadableBaseReason.NewerFormat)]
+    public async Task Load_UnusableRecord_ReportsWhyBesideTheOtherBases(string contents, UnreadableBaseReason reason)
+    {
+        Base broken = await ImportNewAsync(image);
+        Base intact = await ImportNewAsync(OtherImage);
+        await File.WriteAllTextAsync(RecordPath(broken), contents, TestContext.Current.CancellationToken);
+
+        BaseCatalog catalog = repository.Load();
+
+        Assert.Equal([intact.Id], catalog.Bases.Select(found => found.Id));
+        Assert.Equal([new(broken.Id, reason)], catalog.Unreadable);
+    }
+
+    [Fact]
+    public async Task Load_RecordUnderAnotherName_IsDamaged()
+    {
+        Base imported = await ImportNewAsync(image);
+        File.Copy(RecordPath(imported), Path.Combine(DataFolder, "manifests", "bases", "copy.json"));
+
+        Assert.Equal([new("copy", UnreadableBaseReason.Damaged)], repository.Load().Unreadable);
+    }
+
+    [Fact]
+    public void Load_BaseFolderWithoutARecord_IsMissingItsRecord()
+    {
+        Directory.CreateDirectory(Path.Combine(DataFolder, "bases", "bfbb-gc-usa-3f9a12cd"));
+        Directory.CreateDirectory(Path.Combine(DataFolder, "bases", "my notes"));
+
+        Assert.Equal([new("bfbb-gc-usa-3f9a12cd", UnreadableBaseReason.Missing)], repository.Load().Unreadable);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_OneOfTwoBases_KeepsWhatTheOtherNeeds()
+    {
+        Base retail = await ImportNewAsync(image);
+        Base modded = await ImportNewAsync(OtherImage);
+
+        await repository.DeleteAsync(retail.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal([modded.Id], repository.Load().Bases.Select(found => found.Id));
+        Assert.Equal(ObjectPaths(modded), StoredObjects());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_LastBase_EmptiesTheStore()
+    {
+        Base imported = await ImportNewAsync(image);
+
+        await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
+
+        Assert.Empty(repository.Load().Bases);
+        Assert.Empty(StoredObjects());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(NewerRecord)]
+    public async Task DeleteAsync_WhileAnotherBaseIsUnreadable_KeepsEveryObject(string contents)
+    {
+        Base broken = await ImportNewAsync(image);
+        Base other = await ImportNewAsync(OtherImage);
+        await File.WriteAllTextAsync(RecordPath(broken), contents, TestContext.Current.CancellationToken);
+        string[] before = StoredObjects();
+
+        await repository.DeleteAsync(other.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(File.Exists(RecordPath(other)));
+        Assert.Equal(before, StoredObjects());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_UnreadableBase_LetsTheSweepRunAgain()
+    {
+        Base broken = await ImportNewAsync(image);
+        Base other = await ImportNewAsync(OtherImage);
+        await File.WriteAllTextAsync(RecordPath(broken), "", TestContext.Current.CancellationToken);
+
+        await repository.DeleteAsync(broken.Id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ObjectPaths(other), StoredObjects());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("..")]
+    [InlineData("../bases/other")]
+    [InlineData("..\\other")]
+    [InlineData("C:\\other")]
+    public async Task DeleteAsync_NotAName_ThrowsArgumentException(string id) =>
+        await Assert.ThrowsAsync<ArgumentException>(() => repository.DeleteAsync(id, TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task CleanUpAsync_NoDataFolder_DoesNotCreateIt()
+    {
+        Assert.True(await repository.CleanUpAsync());
+
+        Assert.False(Directory.Exists(DataFolder));
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_LeftoversOfACrash_AreDeleted()
+    {
+        Base imported = await ImportNewAsync(image);
+        await store.AddAsync(new MemoryStream([7, 7, 7]), TestContext.Current.CancellationToken);
+        string staged = new StagingFolder(DataFolder).GetNewPath();
+        await File.WriteAllTextAsync(staged, "partial", TestContext.Current.CancellationToken);
+
+        Assert.True(await repository.CleanUpAsync());
+
+        Assert.False(File.Exists(staged));
+        Assert.Equal(ObjectPaths(imported), StoredObjects());
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_FilesThatAreNotHmms_AreKept()
+    {
+        await ImportNewAsync(image);
+        string[] files =
+        [
+            Path.Combine(DataFolder, "tmp", "notes.txt"),
+            Path.Combine(ObjectsFolder, "notes.txt"),
+            Path.Combine(ObjectsFolder, "ab", "notes.txt"),
+        ];
+        foreach (string file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, "mine", TestContext.Current.CancellationToken);
+        }
+
+        await repository.CleanUpAsync();
+
+        Assert.All(files, file => Assert.True(File.Exists(file)));
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_DuringAnotherOperation_DeletesNothing()
+    {
+        string staged = new StagingFolder(DataFolder).GetNewPath();
+        await File.WriteAllTextAsync(staged, "in use", TestContext.Current.CancellationToken);
+        using DataFolderLock? held = DataFolderLock.TryAcquire(DataFolder);
+
+        Assert.False(await repository.CleanUpAsync());
+
+        Assert.True(File.Exists(staged));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CleanUpAsync_LostRecords_KeepsEveryObject(bool folderRemains)
+    {
+        Base imported = await ImportNewAsync(image);
+        if (folderRemains)
+        {
+            Directory.CreateDirectory(Path.Combine(DataFolder, "bases", imported.Id));
+            File.Delete(RecordPath(imported));
+        }
+        else
+        {
+            Directory.Move(Path.Combine(DataFolder, "manifests"), Path.Combine(folder.FullPath, "lost"));
+        }
+
+        await repository.CleanUpAsync();
+
+        Assert.Equal(ObjectPaths(imported), StoredObjects());
+    }
+
+    [Fact]
+    public async Task CleanUpAsync_LockedRecord_KeepsEveryObject()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows stops a file in use from being read.");
+        Base imported = await ImportNewAsync(image);
+        using FileStream locked = new(RecordPath(imported), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        await repository.CleanUpAsync();
+
+        Assert.Equal([new(imported.Id, UnreadableBaseReason.ReadFailed)], repository.Load().Unreadable);
+        Assert.Equal(ObjectPaths(imported), StoredObjects());
+    }
+
     [Theory]
     [InlineData(Game.Scooby, Platform.PlayStation2, Region.Europe, "scooby-ps2-europe-")]
     [InlineData(Game.RatProto, Platform.GameCube, Region.Unknown, "ratproto-gc-unknown-")]
@@ -238,6 +460,11 @@ public sealed class GameRepositoryTests : IDisposable
     private string RecordPath(Base value) => Path.Combine(DataFolder, "manifests", "bases", $"{value.Id}.json");
 
     private Task<string> ReadRecordAsync(Base value) => File.ReadAllTextAsync(RecordPath(value), TestContext.Current.CancellationToken);
+
+    private string[] StoredObjects() => [.. Directory.GetFiles(ObjectsFolder, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+
+    private IEnumerable<string> ObjectPaths(Base value) =>
+        value.Manifest.Entries.Values.Select(entry => store.GetPath(entry.Hash)).Distinct().Order(StringComparer.Ordinal);
 
     private void AssertNoRecords() => Assert.False(Directory.Exists(Path.Combine(DataFolder, "manifests")));
 

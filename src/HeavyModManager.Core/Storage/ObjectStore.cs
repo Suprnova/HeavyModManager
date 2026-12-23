@@ -22,7 +22,7 @@ public sealed class ObjectStore(string dataFolder)
     private static readonly DateTime modifiedTime = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private readonly string objectsFolder = Path.Combine(dataFolder, "objects");
-    private readonly string stagingFolder = Path.Combine(dataFolder, "tmp");
+    private readonly StagingFolder staging = new(dataFolder);
 
     /// <summary>
     /// Stores a file's contents, unless the store already has them.
@@ -37,8 +37,7 @@ public sealed class ObjectStore(string dataFolder)
     {
         ArgumentNullException.ThrowIfNull(contents);
 
-        Directory.CreateDirectory(stagingFolder);
-        string stagedPath = Path.Combine(stagingFolder, Path.GetRandomFileName());
+        string stagedPath = staging.GetNewPath();
         try
         {
             ManifestEntry entry;
@@ -88,6 +87,25 @@ public sealed class ObjectStore(string dataFolder)
     {
         string name = hash.ToString();
         return Path.Combine(objectsFolder, name[..2], name[2..]);
+    }
+
+    /// <summary>
+    /// Deletes every object that isn't needed. Files that aren't named like objects are left alone.
+    /// </summary>
+    /// <param name="needed">The hashes of the objects to keep.</param>
+    internal void Sweep(IReadOnlySet<ContentHash> needed)
+    {
+        if (!Directory.Exists(objectsFolder))
+            return;
+
+        foreach (string folder in Directory.GetDirectories(objectsFolder))
+        {
+            foreach (string file in Directory.GetFiles(folder))
+            {
+                if (ContentHash.TryParse(Path.GetFileName(folder) + Path.GetFileName(file), out ContentHash hash) && !needed.Contains(hash))
+                    StagingFolder.TryDelete(file);
+            }
+        }
     }
 
     private static async Task<ManifestEntry> WriteAsync(Stream contents, SafeFileHandle file, CancellationToken cancellationToken)

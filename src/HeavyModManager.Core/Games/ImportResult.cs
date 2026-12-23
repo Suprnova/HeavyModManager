@@ -22,6 +22,9 @@ public sealed record NotAGame : ImportResult;
 /// <summary>The disc is damaged, incomplete, or has contents that aren't safe to import.</summary>
 public sealed record Damaged : ImportResult;
 
+/// <summary>The base exists, but a newer version of the app wrote its record, so it was left alone.</summary>
+public sealed record NewerFormat : ImportResult;
+
 /// <summary>The data folder's drive doesn't have room for the disc's files.</summary>
 /// <param name="MissingBytes">How much more free space is needed.</param>
 public sealed record NotEnoughSpace(long MissingBytes) : ImportResult;

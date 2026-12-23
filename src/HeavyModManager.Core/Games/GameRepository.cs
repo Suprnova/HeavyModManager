@@ -1,17 +1,19 @@
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Storage;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace HeavyModManager.Core.Games;
 
 /// <summary>
 /// The bases in a data folder.
 /// </summary>
-public sealed class GameRepository
+public sealed partial class GameRepository
 {
     private readonly string dataFolder;
     private readonly string recordsFolder;
-    private readonly string stagingFolder;
+    private readonly string basesFolder;
+    private readonly StagingFolder staging;
     private readonly ObjectStore store;
     private readonly Func<string, long> getFreeSpace;
 
@@ -29,9 +31,13 @@ public sealed class GameRepository
         this.dataFolder = Path.GetFullPath(dataFolder);
         this.getFreeSpace = getFreeSpace;
         recordsFolder = Path.Combine(this.dataFolder, "manifests", "bases");
-        stagingFolder = Path.Combine(this.dataFolder, "tmp");
+        basesFolder = Path.Combine(this.dataFolder, "bases");
+        staging = new(this.dataFolder);
         store = new(this.dataFolder);
     }
+
+    [GeneratedRegex("^[a-z0-9]+-[a-z0-9]+-[a-z]+-[0-9a-f]{8}$")]
+    private static partial Regex IdPattern { get; }
 
     /// <summary>
     /// Imports a game from a disc image or an extracted disc, waiting for any other change to the data folder to finish first.
@@ -66,6 +72,79 @@ public sealed class GameRepository
             },
             cancellationToken);
 
+    /// <summary>
+    /// Reads the record of every base. This doesn't wait for other changes to the data folder.
+    /// </summary>
+    /// <returns>The bases, and the ones whose records can't be used.</returns>
+    /// <exception cref="IOException">The data folder can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The data folder isn't accessible.</exception>
+    public BaseCatalog Load()
+    {
+        List<Base> bases = [];
+        List<UnreadableBase> unreadable = [];
+        foreach (string id in FindIds())
+        {
+            (Base? found, UnreadableBaseReason? reason) = TryRead(id);
+            if (found is not null)
+                bases.Add(found);
+            else if (reason is { } known)
+                unreadable.Add(new(id, known));
+        }
+
+        return new(bases, unreadable);
+    }
+
+    /// <summary>
+    /// Deletes a base and the stored files that nothing else needs, waiting for any other change to the data folder to finish first.
+    /// </summary>
+    /// <remarks>
+    /// While another base is unreadable, the stored files stay until <see cref="CleanUpAsync"/> runs after it's repaired or deleted.
+    /// </remarks>
+    /// <param name="id">The ID of the base, which can be an unreadable one.</param>
+    /// <param name="cancellationToken">Stops waiting. A deletion that has started always finishes.</param>
+    /// <returns>A task that completes when the base is deleted.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record.</exception>
+    /// <exception cref="IOException">The record can't be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">The data folder isn't writable.</exception>
+    public Task DeleteAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        if (id.Contains('/', StringComparison.Ordinal) || !PortablePath.IsValid(id))
+            throw new ArgumentException($"\"{id}\" can't be the name of a record.", nameof(id));
+
+        return Task.Run(
+            async () =>
+            {
+                using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+                if (File.Exists(GetRecordPath(id)))
+                    File.Delete(GetRecordPath(id));
+
+                Sweep();
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes what crashed or cancelled operations left behind, unless the data folder is being changed. Meant for when the app starts.
+    /// </summary>
+    /// <returns><see langword="true"/> if the cleanup ran; <see langword="false"/> if another operation holds the <see cref="DataFolderLock"/>.</returns>
+    /// <exception cref="IOException">The data folder can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The data folder isn't accessible.</exception>
+    public Task<bool> CleanUpAsync() =>
+        Task.Run(() =>
+        {
+            if (!Directory.Exists(dataFolder))
+                return true;
+
+            using DataFolderLock? dataLock = DataFolderLock.TryAcquire(dataFolder);
+            if (dataLock is null)
+                return false;
+
+            staging.Clear();
+            Sweep();
+            return true;
+        });
+
     private async Task<ImportResult> ImportAsync(IDisc disc, string name, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
     {
         // Checks every path before anything is stored. The hashes aren't known yet.
@@ -80,7 +159,11 @@ public sealed class GameRepository
 
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
         Base imported = Base.Create(name, disc.Id, manifest);
-        if (Read(imported.Id) is { } existing)
+        (Base? existing, UnreadableBaseReason? reason) = Read(imported.Id);
+        if (reason is UnreadableBaseReason.NewerFormat)
+            return new NewerFormat();
+
+        if (existing is not null)
         {
             // The ID holds only part of the identity, so a disc can be made to share one.
             return existing.Manifest.Identity == manifest.Identity
@@ -112,28 +195,62 @@ public sealed class GameRepository
         return new(entries);
     }
 
-    // An unreadable record counts as missing, so importing the disc again repairs it.
-    private Base? Read(string id)
+    // A base's folder without a record means the record was lost. Other folders there are the player's own.
+    private SortedSet<string> FindIds() =>
+    [
+        with(StringComparer.OrdinalIgnoreCase),
+        .. Directory.Exists(recordsFolder) ? Directory.GetFiles(recordsFolder, "*.json").Select(file => Path.GetFileNameWithoutExtension(file)) : [],
+        .. Directory.Exists(basesFolder) ? Directory.GetDirectories(basesFolder).Select(folder => Path.GetFileName(folder)).Where(name => IdPattern.IsMatch(name)) : [],
+    ];
+
+    private (Base? Base, UnreadableBaseReason? Reason) TryRead(string id)
+    {
+        try
+        {
+            return Read(id);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (null, UnreadableBaseReason.ReadFailed);
+        }
+    }
+
+    private (Base? Base, UnreadableBaseReason? Reason) Read(string id)
     {
         string path = GetRecordPath(id);
         if (!File.Exists(path))
-            return null;
+            return (null, UnreadableBaseReason.Missing);
 
-        using FileStream file = File.OpenRead(path);
+        // Listing doesn't take the lock, so it mustn't stop another process from replacing or deleting the record.
+        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         try
         {
-            BaseRecord? record = JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord);
-            return record is { FormatVersion: BaseRecord.CurrentFormatVersion } ? record.Base : null;
+            if (JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecordVersion) is { FormatVersion: > BaseRecord.CurrentFormatVersion })
+                return (null, UnreadableBaseReason.NewerFormat);
+
+            file.Position = 0;
+            return JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord) is { FormatVersion: BaseRecord.CurrentFormatVersion } record && record.Base.Id == id
+                ? (record.Base, null)
+                : (null, UnreadableBaseReason.Damaged);
         }
         catch (JsonException)
         {
-            return null;
+            return (null, UnreadableBaseReason.Damaged);
         }
+    }
+
+    // Without the records folder, the records were lost rather than deleted by the player in the app.
+    private void Sweep()
+    {
+        if (!Directory.Exists(recordsFolder) || Load() is not { Unreadable: [], Bases: var bases })
+            return;
+
+        store.Sweep(bases.SelectMany(found => found.Manifest.Entries.Values).Select(entry => entry.Hash).ToHashSet());
     }
 
     private void Write(Base value)
     {
-        string stagedPath = Path.Combine(stagingFolder, Path.GetRandomFileName());
+        string stagedPath = staging.GetNewPath();
         try
         {
             using (FileStream staged = new(stagedPath, FileMode.CreateNew, FileAccess.Write))
