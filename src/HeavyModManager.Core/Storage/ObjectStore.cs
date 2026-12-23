@@ -1,4 +1,5 @@
 using Microsoft.Win32.SafeHandles;
+using System.Buffers;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
@@ -16,7 +17,7 @@ namespace HeavyModManager.Core.Storage;
 /// <param name="dataFolder">The data folder that holds the store.</param>
 public sealed class ObjectStore(string dataFolder)
 {
-    private const int BufferSize = 81920;
+    private const int BufferSize = 1024 * 1024;
 
     // FAT stores times in steps of two seconds.
     private const int TimeStep = 2;
@@ -45,7 +46,7 @@ public sealed class ObjectStore(string dataFolder)
             ManifestEntry entry;
             using (SafeFileHandle staged = File.OpenHandle(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous))
             {
-                entry = await WriteAsync(contents, staged, cancellationToken).ConfigureAwait(false);
+                entry = await HashAsync(contents, staged, cancellationToken).ConfigureAwait(false);
                 FileInfo existing = new(GetPath(entry.Hash));
                 if (existing.Exists && LooksIntact(existing, entry))
                     return entry;
@@ -79,7 +80,7 @@ public sealed class ObjectStore(string dataFolder)
     /// <returns>A read-only stream over the object's contents.</returns>
     /// <exception cref="IOException">The object doesn't exist or can't be read.</exception>
     public FileStream OpenRead(ContentHash hash) =>
-        new(GetPath(hash), FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        new(GetPath(hash), new FileStreamOptions { Options = FileOptions.Asynchronous | FileOptions.SequentialScan });
 
     /// <summary>
     /// Gets the path an object has, whether or not the store has it.
@@ -111,21 +112,29 @@ public sealed class ObjectStore(string dataFolder)
         }
     }
 
-    private static async Task<ManifestEntry> WriteAsync(Stream contents, SafeFileHandle file, CancellationToken cancellationToken)
+    private static async Task<ManifestEntry> HashAsync(Stream contents, SafeFileHandle? copy, CancellationToken cancellationToken)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
-        byte[] buffer = new byte[BufferSize];
-        long size = 0;
-        int read;
-        while ((read = await contents.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
         {
-            hash.AppendData(buffer, 0, read);
-            await RandomAccess.WriteAsync(file, buffer.AsMemory(0, read), size, cancellationToken).ConfigureAwait(false);
-            size += read;
-        }
+            long size = 0;
+            int read;
+            while ((read = await contents.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            {
+                hash.AppendData(buffer, 0, read);
+                if (copy is not null)
+                    await RandomAccess.WriteAsync(copy, buffer.AsMemory(0, read), size, cancellationToken).ConfigureAwait(false);
 
-        return new(new(hash.GetHashAndReset()), size);
+                size += read;
+            }
+
+            return new(new(hash.GetHashAndReset()), size);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>
@@ -164,8 +173,8 @@ public sealed class ObjectStore(string dataFolder)
     /// </summary>
     internal static async Task<bool> HasContentsAsync(string path, ContentHash hash, CancellationToken cancellationToken)
     {
-        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return new ContentHash(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false)) == hash;
+        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return (await HashAsync(file, copy: null, cancellationToken).ConfigureAwait(false)).Hash == hash;
     }
 
     /// <summary>
