@@ -59,7 +59,7 @@ public sealed partial class GameRepository
     /// <returns>The imported base, or why there isn't one.</returns>
     /// <exception cref="IOException">The disc can't be read, or the data folder can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The disc or the data folder isn't accessible.</exception>
-    public Task<ImportResult> ImportAsync(string path, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default) =>
+    public Task<ImportResult> ImportAsync(string path, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
         Task.Run(
             async () =>
             {
@@ -117,17 +117,14 @@ public sealed partial class GameRepository
     /// <exception cref="UnauthorizedAccessException">The data folder isn't writable.</exception>
     public Task DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(id);
-        if (id.Contains('/', StringComparison.Ordinal) || !PortablePath.IsValid(id))
-            throw new ArgumentException($"\"{id}\" can't be the name of a record.", nameof(id));
-
+        ThrowIfNotAName(id);
         return Task.Run(
             async () =>
             {
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
                 // The record goes last, so a deletion that fails can be tried again.
-                DeleteFolder(id, TryRead(id).Base?.Manifest);
+                await DeleteFolderAsync(id, TryRead(id).Base?.Manifest).ConfigureAwait(false);
                 if (File.Exists(GetRecordPath(id)))
                     File.Delete(GetRecordPath(id));
 
@@ -135,6 +132,32 @@ public sealed partial class GameRepository
             },
             cancellationToken);
     }
+
+    /// <summary>
+    /// Checks a base without reading files that look intact, and repairs what it can. Meant for before the base is played or its folder is opened.
+    /// </summary>
+    /// <remarks>
+    /// Files the player changed in the base's folder are moved to <c>recovered/</c> and replaced. Files the player added stay.
+    /// </remarks>
+    /// <param name="id">The ID of the base.</param>
+    /// <param name="restoreFolder">Whether to make the base's folder again if all of it is gone, instead of returning <see cref="FolderDeleted"/>.</param>
+    /// <param name="cancellationToken">Cancels the check. Repairs already made are kept.</param>
+    /// <returns>What was found.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record.</exception>
+    /// <exception cref="IOException">A file is in use or can't be read, or a link is in the way.</exception>
+    /// <exception cref="UnauthorizedAccessException">The data folder isn't accessible.</exception>
+    public Task<BaseCheckResult> CheckAsync(string id, bool restoreFolder = false, CancellationToken cancellationToken = default) =>
+        CheckAsync(id, restoreFolder, isThorough: false, progress: null, cancellationToken);
+
+    /// <summary>
+    /// Checks a base by reading all of its files, and repairs what it can. This also finds damage that <see cref="CheckAsync(string, bool, CancellationToken)"/> can't.
+    /// </summary>
+    /// <param name="id">The ID of the base.</param>
+    /// <param name="progress">Told about progress at most once per percent.</param>
+    /// <param name="cancellationToken">Cancels the check. Repairs already made are kept.</param>
+    /// <inheritdoc cref="CheckAsync(string, bool, CancellationToken)"/>
+    public Task<BaseCheckResult> VerifyAsync(string id, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        CheckAsync(id, restoreFolder: false, isThorough: true, progress, cancellationToken);
 
     /// <summary>
     /// Deletes what crashed or cancelled operations left behind, unless the data folder is being changed. Meant for when the app starts.
@@ -163,7 +186,74 @@ public sealed partial class GameRepository
             return true;
         });
 
-    private async Task<ImportResult> ImportAsync(IDisc disc, string name, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+    private static void ThrowIfNotAName(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        if (id.Contains('/', StringComparison.Ordinal) || !PortablePath.IsValid(id))
+            throw new ArgumentException($"\"{id}\" can't be the name of a record.", nameof(id));
+    }
+
+    private Task<BaseCheckResult> CheckAsync(string id, bool restoreFolder, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        ThrowIfNotAName(id);
+        return Task.Run<BaseCheckResult>(
+            async () =>
+            {
+                using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+                (Base? found, UnreadableBaseReason? reason) = TryRead(id);
+                if (found is null)
+                    return new Unreadable(reason ?? UnreadableBaseReason.Damaged);
+
+                bool hasFolder = staging.SupportsHardLinks();
+                if (hasFolder && !restoreFolder && !Directory.Exists(Path.Combine(basesFolder, id)))
+                    return new FolderDeleted();
+
+                // Objects come first, because one can be restored from the folder, and the folder is repaired from them.
+                IReadOnlyList<string> lost = await CheckObjectsAsync(found, isThorough, progress, cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<string> recovered = hasFolder
+                    ? await GetFolder(id).RepairAsync(found.Manifest, GetNewRecoveredPath(id), isThorough, cancellationToken).ConfigureAwait(false)
+                    : [];
+                return new Checked(recovered, lost);
+            },
+            cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        List<string> lost = [];
+        IGrouping<ManifestEntry, string>[] objects = [.. value.Manifest.Entries.GroupBy(file => file.Value, file => file.Key)];
+        Reporter reporter = new(progress, objects.Sum(paths => paths.Key.Size));
+        foreach (IGrouping<ManifestEntry, string> paths in objects)
+        {
+            if (!await store.CheckAsync(paths.Key, isThorough, cancellationToken).ConfigureAwait(false)
+                && !await RestoreAsync(value.Id, paths, cancellationToken).ConfigureAwait(false))
+            {
+                lost.AddRange(paths);
+            }
+
+            reporter.Add(paths.Key.Size);
+        }
+
+        return lost;
+    }
+
+    // The base's folder can still hold the contents of an object that's gone.
+    private async Task<bool> RestoreAsync(string id, IGrouping<ManifestEntry, string> paths, CancellationToken cancellationToken)
+    {
+        foreach (string file in paths.Select(name => Path.Combine(basesFolder, id, name)).Where(File.Exists))
+        {
+            if (!await ObjectStore.HasContentsAsync(file, paths.Key.Hash, cancellationToken).ConfigureAwait(false))
+                continue;
+
+            using FileStream contents = File.OpenRead(file);
+            await store.AddAsync(contents, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task<ImportResult> ImportAsync(IDisc disc, string name, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         // Checks every path before anything is stored. The hashes aren't known yet.
         _ = new Manifest(disc.Files.Select(file => KeyValuePair.Create(file.Path, new ManifestEntry(default, file.Size))));
@@ -187,30 +277,25 @@ public sealed partial class GameRepository
             if (existing.Manifest.Identity != manifest.Identity)
                 throw new InvalidDataException($"The disc has the same ID as another base, \"{imported.Id}\".");
 
-            CreateFolder(existing);
+            await CreateFolderAsync(existing).ConfigureAwait(false);
             return new AlreadyImported(existing);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         Write(imported);
-        CreateFolder(imported);
+        await CreateFolderAsync(imported).ConfigureAwait(false);
         return new Imported(imported);
     }
 
-    private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+    private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         Dictionary<string, ManifestEntry> entries = [];
-        long completed = 0;
-        progress?.Report(new(completed, total));
+        Reporter reporter = new(progress, total);
         foreach (DiscFile file in files)
         {
             using Stream contents = file.OpenRead();
             entries.Add(file.Path, await store.AddAsync(contents, cancellationToken).ConfigureAwait(false));
-
-            long previous = completed;
-            completed += file.Size;
-            if (completed * 100 / total > previous * 100 / total)
-                progress?.Report(new(completed, total));
+            reporter.Add(file.Size);
         }
 
         return new(entries);
@@ -290,32 +375,32 @@ public sealed partial class GameRepository
     }
 
     // The base is complete without its folder, so a failure here doesn't fail the import.
-    private void CreateFolder(Base value)
+    private async Task CreateFolderAsync(Base value)
     {
         WriteReadme();
         try
         {
             // Without hard links, the folder would be a second full copy.
             if (staging.SupportsHardLinks())
-                GetFolder(value.Id).Create(value.Manifest);
+                await GetFolder(value.Id).RepairAsync(value.Manifest, GetNewRecoveredPath(value.Id)).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
 
-    // The app's own file has an object's modified time. With any other, the player wrote or edited it.
+    // With any other date, the player wrote or edited the file.
     private void WriteReadme()
     {
         string stagedPath = staging.GetNewPath();
         try
         {
             FileInfo file = new(readmePath);
-            if (file.Exists && (!ObjectStore.HasObjectTime(file) || File.ReadAllText(readmePath) == readme))
+            if (file.Exists && (!ObjectStore.HasAppDate(file) || File.ReadAllText(readmePath) == readme))
                 return;
 
             File.WriteAllText(stagedPath, readme);
-            ObjectStore.SetObjectTime(stagedPath);
+            ObjectStore.SetAppDate(stagedPath);
             File.Move(stagedPath, readmePath, overwrite: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -329,18 +414,24 @@ public sealed partial class GameRepository
     }
 
     // A folder left in bases/ would look like a base that lost its record.
-    private void DeleteFolder(string id, Manifest? manifest)
+    private async Task DeleteFolderAsync(string id, Manifest? manifest)
     {
-        if (GetFolder(id).Delete(manifest))
+        if (await GetFolder(id).DeleteAsync(manifest).ConfigureAwait(false))
             return;
 
-        string recoveredFolder = Path.Combine(dataFolder, "recovered");
-        Directory.CreateDirectory(recoveredFolder);
-        string destination = Path.Combine(recoveredFolder, id);
-        for (int copy = 2; Path.Exists(destination); copy++)
-            destination = Path.Combine(recoveredFolder, $"{id} ({copy})");
-
+        string destination = GetNewRecoveredPath(id);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         Directory.Move(Path.Combine(basesFolder, id), destination);
+    }
+
+    private string GetNewRecoveredPath(string id)
+    {
+        string path = Path.Combine(dataFolder, "recovered", id);
+        string unused = path;
+        for (int copy = 2; Path.Exists(unused); copy++)
+            unused = $"{path} ({copy})";
+
+        return unused;
     }
 
     private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
@@ -354,4 +445,27 @@ public sealed partial class GameRepository
     // Windows can't look up a network share this way. Running out of space there fails the import instead.
     private static long GetFreeSpace(string folder) =>
         OperatingSystem.IsWindows() && folder.StartsWith(@"\\", StringComparison.Ordinal) ? long.MaxValue : new DriveInfo(folder).AvailableFreeSpace;
+
+    // Reports progress when it reaches another percent.
+    private sealed class Reporter
+    {
+        private readonly IProgress<FileProgress>? progress;
+        private readonly long total;
+        private long completed;
+
+        public Reporter(IProgress<FileProgress>? progress, long total)
+        {
+            this.progress = progress;
+            this.total = total;
+            progress?.Report(new(0, total));
+        }
+
+        public void Add(long size)
+        {
+            long previous = completed;
+            completed += size;
+            if (completed * 100 / Math.Max(total, 1) > previous * 100 / Math.Max(total, 1))
+                progress?.Report(new(completed, total));
+        }
+    }
 }

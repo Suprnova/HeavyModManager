@@ -59,6 +59,11 @@ public readonly record struct ContentHash
     }
 
     /// <summary>
+    /// Turns the hash into one of a number of evenly spread values.
+    /// </summary>
+    internal int ToBucket(int count) => (int)(lower % (UInt128)count);
+
+    /// <summary>
     /// Writes the hash as 64 lower-case hexadecimal digits.
     /// </summary>
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{upper:x32}{lower:x32}");

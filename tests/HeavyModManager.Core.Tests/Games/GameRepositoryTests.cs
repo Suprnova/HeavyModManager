@@ -143,7 +143,7 @@ public sealed class GameRepositoryTests : IDisposable
     [Fact]
     public async Task ImportAsync_NewDisc_ReportsProgressFromStartToEnd()
     {
-        List<ImportProgress> reports = [];
+        List<FileProgress> reports = [];
 
         Base imported = await ImportNewAsync(image, progress: new InlineProgress(reports.Add));
 
@@ -461,6 +461,135 @@ public sealed class GameRepositoryTests : IDisposable
     public async Task DeleteAsync_NotAName_ThrowsArgumentException(string id) =>
         await Assert.ThrowsAsync<ArgumentException>(() => repository.DeleteAsync(id, TestContext.Current.CancellationToken));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckAsync_IntactBase_FindsNothing(bool isThorough)
+    {
+        Base imported = await ImportNewAsync(image);
+
+        await AssertCheckedAsync(imported, isThorough, recovered: [], lost: []);
+
+        Assert.False(Directory.Exists(Path.Combine(DataFolder, "recovered")));
+    }
+
+    [Fact]
+    public async Task CheckAsync_ChangedFile_IsMovedToRecoveredAndReplaced()
+    {
+        Base imported = await ImportNewAsync(image);
+        await ReplaceAsync(BootPath(imported), "my edit");
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "boot.HIP")], lost: []);
+
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(BootPath(imported), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CheckAsync_WholeFolderGone_ReportsItUntilToldToRestoreIt()
+    {
+        Base imported = await ImportNewAsync(image);
+        string[] objects = StoredObjects();
+        Directory.Move(FolderPath(imported), Path.Combine(folder.FullPath, "gone"));
+
+        Assert.IsType<FolderDeleted>(await repository.CheckAsync(imported.Id, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(FolderPath(imported)));
+        Assert.Single(repository.Load().Bases);
+        Assert.Equal(objects, StoredObjects());
+
+        Assert.IsType<Checked>(await repository.CheckAsync(imported.Id, restoreFolder: true, TestContext.Current.CancellationToken));
+        Assert.True(File.Exists(BootPath(imported)));
+    }
+
+    [Fact]
+    public async Task CheckAsync_EveryObjectGone_RestoresThemFromTheFolder()
+    {
+        Base imported = await ImportNewAsync(image);
+        string[] objects = StoredObjects();
+        Directory.Move(ObjectsFolder, Path.Combine(folder.FullPath, "gone"));
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [], lost: []);
+
+        Assert.Equal(objects, StoredObjects());
+    }
+
+    [Fact]
+    public async Task CheckAsync_ObjectGoneAndItsLinkChanged_IsLostUntilTheDiscIsImported()
+    {
+        Base imported = await ImportNewAsync(image);
+        File.Delete(BootObject(imported));
+        await ReplaceAsync(BootPath(imported), "my edit");
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "boot.HIP")], lost: ["files/boot.HIP"]);
+        Assert.False(File.Exists(BootPath(imported)));
+
+        Assert.IsType<AlreadyImported>(await ImportAsync(image));
+        await AssertCheckedAsync(imported, isThorough: true, recovered: [], lost: []);
+    }
+
+    [Fact]
+    public async Task VerifyAsync_DamageThatLooksIntact_IsFoundWhereTheQuickCheckCannot()
+    {
+        Base imported = await ImportNewAsync(image);
+        ManifestEntry entry = imported.Manifest.Entries["files/boot.HIP"];
+        File.Delete(BootPath(imported));
+        File.Delete(BootObject(imported));
+        await File.WriteAllBytesAsync(BootObject(imported), [1, 2, 9], TestContext.Current.CancellationToken);
+        ObjectStore.Protect(BootObject(imported), entry.Hash);
+        new FileInfo(BootPath(imported)).CreateAsHardLink(BootObject(imported));
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [], lost: []);
+        await AssertCheckedAsync(imported, isThorough: true, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "boot.HIP")], lost: ["files/boot.HIP"]);
+
+        await ImportAsync(image);
+        await AssertCheckedAsync(imported, isThorough: true, recovered: [], lost: []);
+    }
+
+    [Fact]
+    public async Task VerifyAsync_DataFolderCopiedByHand_ProtectsTheObjectsAgain()
+    {
+        Base imported = await ImportNewAsync(image);
+        byte[] contents = await File.ReadAllBytesAsync(BootObject(imported), TestContext.Current.CancellationToken);
+        File.Delete(BootObject(imported));
+        await File.WriteAllBytesAsync(BootObject(imported), contents, TestContext.Current.CancellationToken);
+
+        await AssertCheckedAsync(imported, isThorough: true, recovered: [], lost: []);
+
+        Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(BootObject(imported), "edited"));
+    }
+
+    [Fact]
+    public async Task VerifyAsync_IntactBase_ReportsProgressFromStartToEnd()
+    {
+        Base imported = await ImportNewAsync(image);
+        List<FileProgress> reports = [];
+
+        await repository.VerifyAsync(imported.Id, new InlineProgress(reports.Add), TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, reports[0].CompletedBytes);
+        Assert.Equal(reports[^1].TotalBytes, reports[^1].CompletedBytes);
+    }
+
+    [Theory]
+    [InlineData("", UnreadableBaseReason.Damaged)]
+    [InlineData(NewerRecord, UnreadableBaseReason.NewerFormat)]
+    [InlineData(null, UnreadableBaseReason.Missing)]
+    public async Task CheckAsync_UnusableRecord_ChangesNothing(string? contents, UnreadableBaseReason reason)
+    {
+        Base imported = await ImportNewAsync(image);
+        await ReplaceAsync(BootPath(imported), "my edit");
+        File.Delete(RecordPath(imported));
+        if (contents is not null)
+            await File.WriteAllTextAsync(RecordPath(imported), contents, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Unreadable(reason), await repository.CheckAsync(imported.Id, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal("my edit", await File.ReadAllTextAsync(BootPath(imported), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CheckAsync_NotAName_ThrowsArgumentException() =>
+        await Assert.ThrowsAsync<ArgumentException>(() => repository.CheckAsync("../bases", cancellationToken: TestContext.Current.CancellationToken));
+
     [Fact]
     public async Task CleanUpAsync_NoDataFolder_DoesNotCreateIt()
     {
@@ -478,6 +607,36 @@ public sealed class GameRepositoryTests : IDisposable
         await translated.CleanUpAsync();
 
         Assert.Equal("lipu ni li toki e poki ni", await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(-14)]
+    [InlineData(14)]
+    public async Task CleanUpAsync_ReadmeWithAShiftedTime_IsStillReplaced(int hours)
+    {
+        await ImportNewAsync(image);
+        File.SetLastWriteTimeUtc(ReadmePath, File.GetLastWriteTimeUtc(ReadmePath).AddHours(hours));
+        GameRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+
+        await translated.CleanUpAsync();
+
+        Assert.Equal("pri ĉi tiu dosierujo", await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(-3600)]
+    [InlineData(3)]
+    public async Task CheckAsync_ShiftedTimes_AreCorrectedWithoutTouchingAnythingElse(int seconds)
+    {
+        Base imported = await ImportNewAsync(image);
+        Dictionary<string, DateTime> times = StoredObjects().ToDictionary(file => file, File.GetLastWriteTimeUtc);
+        foreach ((string file, DateTime time) in times)
+            File.SetLastWriteTimeUtc(file, time.AddSeconds(seconds));
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [], lost: []);
+
+        Assert.All(times, file => Assert.Equal(file.Value, File.GetLastWriteTimeUtc(file.Key)));
+        Assert.All(imported.Manifest.Entries, entry => Assert.True(ObjectStore.LooksIntact(new(Path.Combine(FolderPath(imported), entry.Key)), entry.Value)));
     }
 
     [Fact]
@@ -608,14 +767,36 @@ public sealed class GameRepositoryTests : IDisposable
         Assert.Equal(prefix + "e3b0c442", Base.Create("name", new(game, platform, region, 0, "ID"), manifest).Id);
     }
 
-    private async Task<Base> ImportNewAsync(GameCubeImage disc, string name = "game.iso", IProgress<ImportProgress>? progress = null) =>
+    private async Task<Base> ImportNewAsync(GameCubeImage disc, string name = "game.iso", IProgress<FileProgress>? progress = null) =>
         Assert.IsType<Imported>(await ImportAsync(disc, name, progress)).Base;
 
-    private async Task<ImportResult> ImportAsync(GameCubeImage disc, string name = "game.iso", IProgress<ImportProgress>? progress = null)
+    private async Task<ImportResult> ImportAsync(GameCubeImage disc, string name = "game.iso", IProgress<FileProgress>? progress = null)
     {
         await File.WriteAllBytesAsync(DiscPath(name), disc.ToArray(), TestContext.Current.CancellationToken);
         return await repository.ImportAsync(DiscPath(name), progress, TestContext.Current.CancellationToken);
     }
+
+    private async Task AssertCheckedAsync(Base value, bool isThorough, string[] recovered, string[] lost)
+    {
+        BaseCheckResult result = isThorough
+            ? await repository.VerifyAsync(value.Id, cancellationToken: TestContext.Current.CancellationToken)
+            : await repository.CheckAsync(value.Id, cancellationToken: TestContext.Current.CancellationToken);
+
+        Checked found = Assert.IsType<Checked>(result);
+        Assert.Equal(recovered, found.RecoveredFiles);
+        Assert.Equal(lost, found.LostFiles);
+    }
+
+    // As an editor that saves a new file in place of the old one.
+    private static async Task ReplaceAsync(string path, string contents)
+    {
+        File.Delete(path);
+        await File.WriteAllTextAsync(path, contents, TestContext.Current.CancellationToken);
+    }
+
+    private string BootPath(Base value) => Path.Combine(FolderPath(value), "files", "boot.HIP");
+
+    private string BootObject(Base value) => store.GetPath(value.Manifest.Entries["files/boot.HIP"].Hash);
 
     private string DiscPath(string name) => Path.Combine(folder.FullPath, name);
 
@@ -639,8 +820,8 @@ public sealed class GameRepositoryTests : IDisposable
     }
 
     // Progress<T> reports on another thread, after the import has moved on.
-    private sealed class InlineProgress(Action<ImportProgress> report) : IProgress<ImportProgress>
+    private sealed class InlineProgress(Action<FileProgress> report) : IProgress<FileProgress>
     {
-        public void Report(ImportProgress value) => report(value);
+        public void Report(FileProgress value) => report(value);
     }
 }

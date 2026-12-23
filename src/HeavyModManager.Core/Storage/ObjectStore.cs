@@ -18,14 +18,16 @@ public sealed class ObjectStore(string dataFolder)
 {
     private const int BufferSize = 81920;
 
-    // Any other time on an object, or on a link to one, means something else wrote the file.
-    private static readonly DateTime modifiedTime = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    // FAT stores times in steps of two seconds.
+    private const int TimeStep = 2;
+
+    private static readonly DateTime appDate = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private readonly string objectsFolder = Path.Combine(dataFolder, "objects");
     private readonly StagingFolder staging = new(dataFolder);
 
     /// <summary>
-    /// Stores a file's contents, unless the store already has them.
+    /// Stores a file's contents, unless the store already has them. An object that was changed is replaced.
     /// </summary>
     /// <remarks>
     /// The object appears only once it's complete and on disk, so a failed or cancelled call never leaves a damaged one.
@@ -44,16 +46,17 @@ public sealed class ObjectStore(string dataFolder)
             using (SafeFileHandle staged = File.OpenHandle(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous))
             {
                 entry = await WriteAsync(contents, staged, cancellationToken).ConfigureAwait(false);
-                if (Contains(entry.Hash))
+                FileInfo existing = new(GetPath(entry.Hash));
+                if (existing.Exists && LooksIntact(existing, entry))
                     return entry;
 
                 RandomAccess.FlushToDisk(staged);
             }
 
             string path = GetPath(entry.Hash);
-            Protect(stagedPath);
+            Protect(stagedPath, entry.Hash);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Move(stagedPath, path);
+            File.Move(stagedPath, path, overwrite: true);
             return entry;
         }
         finally
@@ -126,27 +129,73 @@ public sealed class ObjectStore(string dataFolder)
     }
 
     /// <summary>
-    /// Checks whether a file has the modified time that every object has. If it doesn't, something else wrote it.
+    /// Checks an object, and deletes it if its contents are wrong.
     /// </summary>
-    internal static bool HasObjectTime(FileInfo file) => file.LastWriteTimeUtc == modifiedTime;
+    /// <param name="entry">The object's hash and size.</param>
+    /// <param name="isThorough">Whether to hash the object even if it looks intact.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <returns><see langword="true"/> if the store has the object, intact; otherwise, <see langword="false"/>.</returns>
+    internal async Task<bool> CheckAsync(ManifestEntry entry, bool isThorough, CancellationToken cancellationToken)
+    {
+        FileInfo file = new(GetPath(entry.Hash));
+        if (!file.Exists)
+            return false;
+        if (!isThorough && LooksIntact(file, entry))
+            return true;
+
+        if (!await HasContentsAsync(file.FullName, entry.Hash, cancellationToken).ConfigureAwait(false))
+        {
+            file.Delete();
+            return false;
+        }
+
+        // Copying the data folder by hand loses the protection.
+        Protect(file.FullName, entry.Hash);
+        return true;
+    }
 
     /// <summary>
-    /// Gives a file the modified time that every object has.
+    /// Checks whether a file is an object or a link to it, going by its size and modified time.
     /// </summary>
-    internal static void SetObjectTime(string path) => File.SetLastWriteTimeUtc(path, modifiedTime);
+    internal static bool LooksIntact(FileInfo file, ManifestEntry entry) => file.Length == entry.Size && file.LastWriteTimeUtc == GetTime(entry.Hash);
+
+    /// <summary>
+    /// Checks a file's contents.
+    /// </summary>
+    internal static async Task<bool> HasContentsAsync(string path, ContentHash hash, CancellationToken cancellationToken)
+    {
+        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return new ContentHash(await SHA256.HashDataAsync(file, cancellationToken).ConfigureAwait(false)) == hash;
+    }
+
+    /// <summary>
+    /// Checks whether a file has the date that the app gives the files it writes. If it doesn't, something else wrote it.
+    /// </summary>
+    /// <remarks>
+    /// A day either way is accepted, because FAT drives and some backup tools shift times when the time zone changes.
+    /// </remarks>
+    internal static bool HasAppDate(FileInfo file) => (file.LastWriteTimeUtc.Date - appDate).Duration() <= TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// Gives a file the date that marks it as the app's own.
+    /// </summary>
+    internal static void SetAppDate(string path) => File.SetLastWriteTimeUtc(path, appDate.AddHours(12));
 
     /// <summary>
     /// Gives a file an object's modified time, and protects it from edits.
     /// </summary>
-    internal static void Protect(string path)
+    internal static void Protect(string path, ContentHash hash)
     {
-        SetObjectTime(path);
+        File.SetLastWriteTimeUtc(path, GetTime(hash));
 
         if (OperatingSystem.IsWindows())
             DenyWriting(new(path));
         else
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
     }
+
+    // The time depends on the contents, so a file that was swapped for another object of the same size is noticed.
+    private static DateTime GetTime(ContentHash hash) => appDate.AddSeconds(hash.ToBucket((int)TimeSpan.SecondsPerDay / TimeStep) * TimeStep);
 
     // The read-only attribute would also stop players from deleting the file, and wouldn't stop a paste over it.
     [SupportedOSPlatform("windows")]

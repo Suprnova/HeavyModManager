@@ -70,11 +70,29 @@ public sealed class ObjectStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task AddAsync_NewContents_GivesTheObjectTheFixedModifiedTime()
+    public async Task AddAsync_NewContents_GivesTheObjectATimeFromItsHash()
+    {
+        ManifestEntry first = await AddAsync(boot);
+        ManifestEntry second = await AddAsync([.. "bout"u8]);
+
+        DateTime firstTime = File.GetLastWriteTimeUtc(store.GetPath(first.Hash));
+        DateTime secondTime = File.GetLastWriteTimeUtc(store.GetPath(second.Hash));
+
+        Assert.Equal(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc), firstTime.Date);
+        Assert.Equal(firstTime.Date, secondTime.Date);
+        Assert.NotEqual(firstTime, secondTime);
+    }
+
+    [Fact]
+    public async Task AddAsync_ObjectThatWasChanged_ReplacesIt()
     {
         ManifestEntry entry = await AddAsync(boot);
+        await DamageAsync(store.GetPath(entry.Hash));
 
-        Assert.Equal(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc), File.GetLastWriteTimeUtc(store.GetPath(entry.Hash)));
+        await AddAsync(boot);
+
+        Assert.Equal(boot, await ReadAsync(entry.Hash));
+        await AssertEditsAreRefusedAsync(store.GetPath(entry.Hash));
     }
 
     [Fact]
@@ -121,6 +139,13 @@ public sealed class ObjectStoreTests : IDisposable
         using MemoryStream contents = new();
         await stream.CopyToAsync(contents, TestContext.Current.CancellationToken);
         return contents.ToArray();
+    }
+
+    // As a file system error, or a player who removed the protection first.
+    private static async Task DamageAsync(string path)
+    {
+        File.Delete(path);
+        await File.WriteAllTextAsync(path, "damaged", TestContext.Current.CancellationToken);
     }
 
     private string Link(ContentHash hash, string name)

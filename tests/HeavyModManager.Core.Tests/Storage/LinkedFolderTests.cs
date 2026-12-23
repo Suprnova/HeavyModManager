@@ -22,11 +22,11 @@ public sealed class LinkedFolderTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public async Task Create_NewFolder_ShowsEveryFileAsAProtectedLink()
+    public async Task RepairAsync_NewFolder_ShowsEveryFileAsAProtectedLink()
     {
         Manifest manifest = await StoreAsync();
 
-        linked.Create(manifest);
+        await RepairAsync(manifest);
 
         Assert.Equal(["files/b1/b101.HIP", "files/boot.HIP", "sys/copy.bin"], Files());
         Assert.Equal(boot, await ReadAsync("files/boot.HIP"));
@@ -41,27 +41,75 @@ public sealed class LinkedFolderTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_ExistingFolder_AddsOnlyWhatIsMissing()
+    public async Task RepairAsync_MissingAndChangedFiles_AreReplacedAndTheChangesKept()
     {
         Manifest manifest = await StoreAsync();
-        linked.Create(manifest);
+        await RepairAsync(manifest);
         File.Delete(FilePath("files/b1/b101.HIP"));
         await ReplaceAsync("files/boot.HIP", "mine");
+        await File.WriteAllTextAsync(FilePath("files/notes.txt"), "added", TestContext.Current.CancellationToken);
 
-        linked.Create(manifest);
+        IReadOnlyList<string> recovered = await RepairAsync(manifest);
 
         Assert.Equal(level, await ReadAsync("files/b1/b101.HIP"));
-        Assert.Equal("mine"u8.ToArray(), await ReadAsync("files/boot.HIP"));
+        Assert.Equal(boot, await ReadAsync("files/boot.HIP"));
+        Assert.True(File.Exists(FilePath("files/notes.txt")));
+        Assert.Equal([Path.Combine(Recovered, "files", "boot.HIP")], recovered);
+        Assert.Equal("mine", await File.ReadAllTextAsync(recovered[0], TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task Create_MoreLinksThanNtfsAllows_CopiesTheRest()
+    public async Task RepairAsync_FileSwappedForAnotherOfTheSameSize_IsReplaced()
+    {
+        ManifestEntry ntsc = await store.AddAsync(new MemoryStream([1, 1, 1]), TestContext.Current.CancellationToken);
+        ManifestEntry pal = await store.AddAsync(new MemoryStream([2, 2, 2]), TestContext.Current.CancellationToken);
+        Manifest manifest = new([new("mn/mnu3.HOP", ntsc), new("mn-pal/mnu3.HOP", pal)]);
+        await RepairAsync(manifest);
+        File.Delete(FilePath("mn/mnu3.HOP"));
+        File.Copy(FilePath("mn-pal/mnu3.HOP"), FilePath("mn/mnu3.HOP"));
+
+        Assert.Single(await RepairAsync(manifest));
+
+        Assert.Equal([1, 1, 1], await ReadAsync("mn/mnu3.HOP"));
+    }
+
+    [Fact]
+    public async Task RepairAsync_CopyWithTheRightContents_BecomesALinkAgain()
+    {
+        Manifest manifest = await StoreAsync();
+        await RepairAsync(manifest);
+        File.Delete(FilePath("files/boot.HIP"));
+        await File.WriteAllBytesAsync(FilePath("files/boot.HIP"), boot, TestContext.Current.CancellationToken);
+
+        Assert.Empty(await RepairAsync(manifest));
+
+        Assert.False(Directory.Exists(Recovered));
+        Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(FilePath("files/boot.HIP"), "edited"));
+    }
+
+    [Fact]
+    public async Task RepairAsync_FolderWhereAFileBelongs_IsMovedWithItsContents()
+    {
+        Manifest manifest = await StoreAsync();
+        await RepairAsync(manifest);
+        File.Delete(FilePath("files/boot.HIP"));
+        Directory.CreateDirectory(FilePath("files/boot.HIP"));
+        await File.WriteAllTextAsync(FilePath("files/boot.HIP/notes.txt"), "mine", TestContext.Current.CancellationToken);
+
+        string moved = Assert.Single(await RepairAsync(manifest));
+
+        Assert.True(File.Exists(Path.Combine(moved, "notes.txt")));
+        Assert.Equal(boot, await ReadAsync("files/boot.HIP"));
+    }
+
+    [Fact]
+    public async Task RepairAsync_MoreLinksThanNtfsAllows_CopiesTheRest()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only NTFS has a limit this low.");
         ManifestEntry entry = await store.AddAsync(new MemoryStream(boot), TestContext.Current.CancellationToken);
         Manifest manifest = new(Enumerable.Range(0, 1030).Select(i => KeyValuePair.Create($"files/{i}.HIP", entry)));
 
-        linked.Create(manifest);
+        await RepairAsync(manifest);
 
         Assert.Equal(1030, Files().Length);
         foreach (string file in Files())
@@ -70,18 +118,18 @@ public sealed class LinkedFolderTests : IDisposable
             Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(FilePath(file), "edited"));
         }
 
-        Assert.True(linked.Delete(manifest));
+        Assert.True(await linked.DeleteAsync(manifest));
     }
 
     [Fact]
-    public async Task Create_ThroughALink_WritesNothingOutside()
+    public async Task RepairAsync_ThroughALink_WritesNothingOutside()
     {
         Manifest manifest = await StoreAsync();
         string outside = CreateOutsideFolder();
         Directory.CreateDirectory(Root);
         await Links.CreateAsync(FilePath("files"), outside);
 
-        Assert.Throws<IOException>(() => linked.Create(manifest));
+        await Assert.ThrowsAsync<IOException>(() => RepairAsync(manifest));
 
         Assert.Empty(Directory.GetFileSystemEntries(outside));
     }
@@ -89,41 +137,59 @@ public sealed class LinkedFolderTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Delete_UntouchedFolder_RemovesItAndKeepsTheObjects(bool isManifestKnown)
+    public async Task DeleteAsync_UntouchedFolder_RemovesItAndKeepsTheObjects(bool isManifestKnown)
     {
         Manifest manifest = await StoreAsync();
-        linked.Create(manifest);
+        await RepairAsync(manifest);
 
-        Assert.True(linked.Delete(isManifestKnown ? manifest : null));
+        Assert.True(await linked.DeleteAsync(isManifestKnown ? manifest : null));
 
         Assert.False(Directory.Exists(Root));
         Assert.All(manifest.Entries.Values, entry => Assert.True(store.Contains(entry.Hash)));
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Delete_FolderWithThePlayersFiles_KeepsOnlyThose(bool isManifestKnown)
+    [InlineData(true, -14 * 3600)]
+    [InlineData(true, 3)]
+    [InlineData(true, 14 * 3600)]
+    [InlineData(true, 366 * 24 * 3600)]
+    [InlineData(false, -14 * 3600)]
+    [InlineData(false, 3)]
+    [InlineData(false, 14 * 3600)]
+    public async Task DeleteAsync_FilesWithShiftedTimes_StillRemovesThem(bool isManifestKnown, int seconds)
     {
         Manifest manifest = await StoreAsync();
-        linked.Create(manifest);
+        await RepairAsync(manifest);
+        foreach (string file in manifest.Entries.Values.Select(entry => store.GetPath(entry.Hash)).Distinct())
+            File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(seconds));
+
+        Assert.True(await linked.DeleteAsync(isManifestKnown ? manifest : null));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteAsync_FolderWithThePlayersFiles_KeepsOnlyThose(bool isManifestKnown)
+    {
+        Manifest manifest = await StoreAsync();
+        await RepairAsync(manifest);
         await ReplaceAsync("files/boot.HIP", "changed");
         await File.WriteAllTextAsync(FilePath("files/b1/notes.txt"), "added", TestContext.Current.CancellationToken);
 
-        Assert.False(linked.Delete(isManifestKnown ? manifest : null));
+        Assert.False(await linked.DeleteAsync(isManifestKnown ? manifest : null));
 
         Assert.Equal(["files/b1/notes.txt", "files/boot.HIP"], Files());
         Assert.False(Directory.Exists(FilePath("sys")));
     }
 
     [Fact]
-    public async Task Delete_UneditedCopyThePlayerMade_KeepsIt()
+    public async Task DeleteAsync_UneditedCopyThePlayerMade_KeepsIt()
     {
         Manifest manifest = await StoreAsync();
-        linked.Create(manifest);
+        await RepairAsync(manifest);
         File.Copy(FilePath("files/boot.HIP"), FilePath("files/boot - Copy.HIP"));
 
-        Assert.False(linked.Delete(manifest));
+        Assert.False(await linked.DeleteAsync(manifest));
 
         Assert.Equal(["files/boot - Copy.HIP"], Files());
     }
@@ -131,24 +197,24 @@ public sealed class LinkedFolderTests : IDisposable
     [Theory]
     [InlineData("files")]
     [InlineData("")]
-    public async Task Delete_ThroughALink_DeletesNothingOutside(string link)
+    public async Task DeleteAsync_ThroughALink_DeletesNothingOutside(string link)
     {
         Manifest manifest = await StoreAsync();
-        linked.Create(manifest);
+        await RepairAsync(manifest);
         string outside = CreateOutsideFolder();
         Directory.Delete(outside);
         Directory.Move(FilePath(link), outside);
         await Links.CreateAsync(FilePath(link), outside);
         string[] before = Directory.GetFiles(outside, "*", SearchOption.AllDirectories);
 
-        Assert.False(linked.Delete(manifest));
+        Assert.False(await linked.DeleteAsync(manifest));
 
         Assert.NotEmpty(before);
         Assert.Equal(before, Directory.GetFiles(outside, "*", SearchOption.AllDirectories));
     }
 
     [Fact]
-    public void Delete_NoFolder_ReturnsTrue() => Assert.True(linked.Delete(null));
+    public async Task DeleteAsync_NoFolder_ReturnsTrue() => Assert.True(await linked.DeleteAsync(null));
 
     private async Task<Manifest> StoreAsync()
     {
@@ -161,6 +227,11 @@ public sealed class LinkedFolderTests : IDisposable
             new("sys/copy.bin", bootEntry),
         ]);
     }
+
+    private string Recovered => Path.Combine(folder.FullPath, "recovered");
+
+    private Task<IReadOnlyList<string>> RepairAsync(Manifest manifest) =>
+        linked.RepairAsync(manifest, Recovered, cancellationToken: TestContext.Current.CancellationToken);
 
     private string FilePath(string name) => Path.TrimEndingDirectorySeparator(Path.Combine(Root, name));
 
