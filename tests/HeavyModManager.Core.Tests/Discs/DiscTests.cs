@@ -1,6 +1,7 @@
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
+using System.Diagnostics;
 using System.Security.Cryptography;
 
 namespace HeavyModManager.Core.Tests.Discs;
@@ -69,7 +70,7 @@ public sealed class DiscTests : IDisposable
     [InlineData("GU4Y78", 0, Game.Movie, Region.Europe)]
     [InlineData("GU4Y78", 1, Game.Bfbb, Region.Europe)]
     [InlineData("GALE01", 0, Game.Unknown, Region.Usa)]
-    [InlineData("GQP?78", 0, Game.Bfbb, Region.Unknown)]
+    [InlineData("GQPZ78", 0, Game.Bfbb, Region.Unknown)]
     public void Id_GameCubeHeader_IsRecognised(string rawId, byte discNumber, Game game, Region region)
     {
         image.WriteId(rawId, discNumber, revision: 1);
@@ -104,9 +105,48 @@ public sealed class DiscTests : IDisposable
     }
 
     [Theory]
+    [InlineData("GQP/..")]
+    [InlineData("GQPE\0\0")]
+    [InlineData("gqpe78")]
+    public void Open_ImpossibleId_ThrowsInvalidDataException(string rawId)
+    {
+        image.WriteId(rawId);
+
+        Assert.Throws<InvalidDataException>(OpenImage);
+    }
+
+    [Theory]
+    [InlineData("../../evil.exe")]
+    [InlineData("..\\evil.exe")]
+    [InlineData("C:\\evil.exe")]
+    [InlineData("/evil.exe")]
+    [InlineData("boot.HIP:stream")]
+    [InlineData("NUL")]
+    [InlineData("")]
+    public void Open_UnsafeName_ThrowsInvalidDataException(string name)
+    {
+        Assert.Throws<InvalidDataException>(() => OpenImage(new((name, [1], 0))));
+        Assert.Throws<InvalidDataException>(() => OpenImage(new((name, null, 3), ("boot.HIP", [1], 0))));
+    }
+
+    [Fact]
+    public void Open_EndlesslyNestedFolders_ThrowsInvalidDataException() =>
+        Assert.Throws<InvalidDataException>(() => OpenImage(new([.. Enumerable.Repeat(("a", (byte[]?)null, 281), 280)])));
+
+    [Fact]
+    public void Open_OverlappingFilesLargerThanTheImage_ThrowsInvalidDataException()
+    {
+        uint size = (uint)image.ToArray().Length;
+        foreach (int entry in new[] { 1, 3 })
+            image.Write(GameCubeImage.FileTableOffset + (entry * 12) + 4, 0).Write(GameCubeImage.FileTableOffset + (entry * 12) + 8, size);
+
+        Assert.Throws<InvalidDataException>(OpenImage);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(0x43F)]
-    [InlineData(0x4005)]
+    [InlineData(0x5005)]
     public void Open_TruncatedImage_ThrowsInvalidDataException(int size)
     {
         File.WriteAllBytes(ImagePath, image.ToArray()[..size]);
@@ -161,13 +201,40 @@ public sealed class DiscTests : IDisposable
         Assert.Equal(disc.Files.Count, extracted.Files.Count);
     }
 
+    [Theory]
+    [InlineData("files/link")]
+    [InlineData("files")]
+    public async Task Open_FolderWithALink_ThrowsInvalidDataException(string link)
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        string target = Path.Combine(folder.FullPath, "private");
+        Directory.Move(Path.Combine(path, "files"), target);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(path, link))!);
+        await CreateLinkAsync(Path.GetFullPath(Path.Combine(path, link)), target);
+
+        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(path));
+    }
+
+    [Fact]
+    public async Task Open_FolderWithOversizedHeader_ThrowsInvalidDataException()
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        await File.AppendAllBytesAsync(Path.Combine(path, "sys", "boot.bin"), new byte[1], TestContext.Current.CancellationToken);
+
+        Assert.Throws<InvalidDataException>(() => FolderDisc.Open(path));
+    }
+
     [Fact]
     public void Open_FolderWithoutADisc_ThrowsInvalidDataException() =>
         Assert.Throws<InvalidDataException>(() => FolderDisc.Open(folder.FullPath));
 
-    private GameCubeDisc OpenImage()
+    private GameCubeDisc OpenImage() => OpenImage(image);
+
+    private GameCubeDisc OpenImage(GameCubeImage contents)
     {
-        File.WriteAllBytes(ImagePath, image.ToArray());
+        File.WriteAllBytes(ImagePath, contents.ToArray());
         return GameCubeDisc.Open(ImagePath);
     }
 
@@ -182,6 +249,17 @@ public sealed class DiscTests : IDisposable
         }
 
         return root;
+    }
+
+    // Windows needs special rights for a symbolic link, but not for a junction.
+    private static async Task CreateLinkAsync(string path, string target)
+    {
+        if (OperatingSystem.IsWindows())
+            await Process.RunAndCaptureTextAsync("cmd", ["/c", "mklink", "/J", path, target], cancellationToken: TestContext.Current.CancellationToken);
+        else
+            Directory.CreateSymbolicLink(path, target);
+
+        Assert.True(Directory.Exists(path));
     }
 
     private static async Task<Manifest> GetManifestAsync(IDisc disc)

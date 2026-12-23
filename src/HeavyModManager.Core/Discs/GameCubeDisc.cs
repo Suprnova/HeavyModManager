@@ -1,4 +1,5 @@
 using HeavyModManager.Core.Games;
+using HeavyModManager.Core.Storage;
 using Microsoft.Win32.SafeHandles;
 using System.Text;
 
@@ -16,8 +17,8 @@ public sealed class GameCubeDisc : IDisc
     private const int ApploaderHeaderSize = 0x20;
     private const int FileTableEntrySize = 12;
 
-    // The console loads the whole table into its 24 MB of memory.
-    private const uint MaxFileTableSize = 24 * 1024 * 1024;
+    // Real tables take a few tens of kilobytes.
+    private const uint MaxFileTableSize = 1024 * 1024;
 
     private readonly SafeFileHandle image;
     private readonly long imageSize;
@@ -48,6 +49,10 @@ public sealed class GameCubeDisc : IDisc
             CreateFile("sys/fst.bin", fileTableOffset, fileTableSize),
             .. ReadFileTable(Read(fileTableOffset, (int)fileTableSize)),
         ];
+
+        // Files that overlap could claim far more contents than the image has.
+        if (Files.Sum(file => file.Size) > imageSize)
+            throw Damaged();
     }
 
     /// <inheritdoc/>
@@ -111,6 +116,7 @@ public sealed class GameCubeDisc : IDisc
                     yield return CreateFile(path, offset, sizeOrEnd);
                     break;
                 case 1 when sizeOrEnd > i && sizeOrEnd <= folders.Peek().End:
+                    PortablePath.ThrowIfInvalid(path);
                     folders.Push((path, sizeOrEnd));
                     break;
                 default:

@@ -1,4 +1,5 @@
 using HeavyModManager.Core.Games;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
@@ -22,6 +23,8 @@ internal static class GameCubeHeader
 
     private const int DolSectionCount = 18;
 
+    private static readonly SearchValues<byte> idCharacters = SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"u8);
+
     /// <summary>
     /// Identifies a disc.
     /// </summary>
@@ -29,10 +32,10 @@ internal static class GameCubeHeader
     /// <exception cref="InvalidDataException">The header isn't a GameCube disc's.</exception>
     public static DiscId ReadId(ReadOnlySpan<byte> boot)
     {
-        if (boot.Length != BootSize || ReadUInt32(boot, 0x1C) is not Magic)
+        if (boot.Length != BootSize || ReadUInt32(boot, 0x1C) is not Magic || boot[..6].ContainsAnyExcept(idCharacters))
             throw new InvalidDataException("This isn't a GameCube disc.");
 
-        string rawId = Encoding.Latin1.GetString(boot[..6]);
+        string rawId = Encoding.ASCII.GetString(boot[..6]);
         return new(GetGame(rawId, discNumber: boot[6]), Platform.GameCube, GetRegion(rawId), Revision: boot[7], rawId);
     }
 

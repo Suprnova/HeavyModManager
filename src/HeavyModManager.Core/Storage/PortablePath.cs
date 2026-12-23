@@ -13,6 +13,9 @@ public static class PortablePath
 {
     private const int MaxNameBytes = 255;
 
+    // macOS allows 1,024 bytes for a whole path. Half of that is left for the folder this one goes in.
+    private const int MaxPathBytes = 512;
+
     private static readonly SearchValues<char> forbiddenCharacters =
         SearchValues.Create([.. Enumerable.Range(0, ' ').Select(static code => (char)code), .. "<>:\"\\|?*"]);
 
@@ -25,7 +28,18 @@ public static class PortablePath
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        return path.Split('/').All(IsValidName);
+        return Encoding.UTF8.GetByteCount(path) <= MaxPathBytes && path.Split('/').All(IsValidName);
+    }
+
+    /// <summary>
+    /// Throws if <see cref="IsValid"/> doesn't accept a path.
+    /// </summary>
+    /// <param name="path">The path to check.</param>
+    /// <exception cref="InvalidDataException">The path isn't safe to use.</exception>
+    public static void ThrowIfInvalid(string path)
+    {
+        if (!IsValid(path))
+            throw new InvalidDataException($"\"{path}\" isn't a path that can be stored on every platform.");
     }
 
     // Names ending in a dot include "." and "..".

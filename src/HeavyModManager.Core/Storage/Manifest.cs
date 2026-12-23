@@ -26,8 +26,7 @@ public sealed class Manifest
         SortedDictionary<string, ManifestEntry> sorted = [with(StringComparer.OrdinalIgnoreCase)];
         foreach ((string path, ManifestEntry entry) in entries)
         {
-            if (!PortablePath.IsValid(path))
-                throw new InvalidDataException($"\"{path}\" isn't a path that can be stored on every platform.");
+            PortablePath.ThrowIfInvalid(path);
             if (entry.Size < 0)
                 throw new InvalidDataException($"\"{path}\" has a negative size.");
             if (!sorted.TryAdd(path, entry))

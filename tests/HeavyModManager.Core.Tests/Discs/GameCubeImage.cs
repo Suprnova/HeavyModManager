@@ -12,7 +12,7 @@ internal sealed class GameCubeImage
     public const int DolOffset = 0x2800;
     public const int DolSize = 0x140;
 
-    private const int FilesOffset = 0x4000;
+    private const int FilesOffset = 0x5000;
 
     private readonly byte[] data;
 

@@ -56,4 +56,10 @@ public class PortablePathTests
     [InlineData('é', 128, false)]
     public void IsValid_LongName_AllowsUpTo255Utf8Bytes(char character, int length, bool expected) =>
         Assert.Equal(expected, PortablePath.IsValid($"files/{new string(character, length)}"));
+
+    [Theory]
+    [InlineData(512, true)]
+    [InlineData(513, false)]
+    public void IsValid_LongPath_AllowsUpTo512Bytes(int length, bool expected) =>
+        Assert.Equal(expected, PortablePath.IsValid($"{new string('a', 250)}/{new string('b', 250)}/{new string('c', length - 502)}"));
 }
