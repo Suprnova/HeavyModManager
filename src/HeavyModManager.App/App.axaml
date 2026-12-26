@@ -1,7 +1,11 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:HeavyModManager.App.ViewModels"
-             xmlns:views="using:HeavyModManager.App.Views"
+             xmlns:about="using:HeavyModManager.App.About"
+             xmlns:bases="using:HeavyModManager.App.Bases"
+             xmlns:creator="using:HeavyModManager.App.Creator"
+             xmlns:home="using:HeavyModManager.App.Home"
+             xmlns:library="using:HeavyModManager.App.Library"
+             xmlns:settings="using:HeavyModManager.App.Settings"
              x:Class="HeavyModManager.App.App"
              x:ClassModifier="internal"
              RequestedThemeVariant="Default">
@@ -173,13 +177,13 @@
     </Application.Resources>
 
     <Application.DataTemplates>
-        <DataTemplate DataType="vm:HomeViewModel"><views:HomeView /></DataTemplate>
-        <DataTemplate DataType="vm:LibraryViewModel"><views:LibraryView /></DataTemplate>
-        <DataTemplate DataType="vm:CreatorViewModel"><views:CreatorView /></DataTemplate>
-        <DataTemplate DataType="vm:BasesViewModel"><views:BasesView /></DataTemplate>
-        <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsView /></DataTemplate>
-        <DataTemplate DataType="vm:AboutViewModel"><views:AboutView /></DataTemplate>
-        <DataTemplate DataType="vm:LicenseViewModel"><views:LicenseView /></DataTemplate>
-        <DataTemplate DataType="vm:ThirdPartyLicensesViewModel"><views:ThirdPartyLicensesView /></DataTemplate>
+        <DataTemplate DataType="home:HomeViewModel"><home:HomeView /></DataTemplate>
+        <DataTemplate DataType="library:LibraryViewModel"><library:LibraryView /></DataTemplate>
+        <DataTemplate DataType="creator:CreatorViewModel"><creator:CreatorView /></DataTemplate>
+        <DataTemplate DataType="bases:BasesViewModel"><bases:BasesView /></DataTemplate>
+        <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
+        <DataTemplate DataType="about:AboutViewModel"><about:AboutView /></DataTemplate>
+        <DataTemplate DataType="about:LicenseViewModel"><about:LicenseView /></DataTemplate>
+        <DataTemplate DataType="about:ThirdPartyLicensesViewModel"><about:ThirdPartyLicensesView /></DataTemplate>
     </Application.DataTemplates>
 </Application>

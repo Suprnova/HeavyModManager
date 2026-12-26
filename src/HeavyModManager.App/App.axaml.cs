@@ -2,8 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using HeavyModManager.App.Behaviors;
-using HeavyModManager.App.ViewModels;
-using HeavyModManager.App.Views;
+using HeavyModManager.App.Shell;
 
 namespace HeavyModManager.App;
 
