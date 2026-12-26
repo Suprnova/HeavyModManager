@@ -106,7 +106,7 @@
           Outputs="$(ThirdPartyLicensesFile)"
           Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="dotnet tool restore" WorkingDirectory="$(MSBuildProjectDirectory)" StandardOutputImportance="low" />
-    <Exec Command="dotnet tool run nuget-license -i &quot;$(MSBuildProjectFullPath)&quot; -t --exclude-publish-false -a &quot;@(LicenseText->'%(Filename)', ';')&quot; -ignore &quot;Avalonia.BuildServices;AvaloniaUI.DiagnosticsSupport&quot; -o JsonPretty -fo &quot;$(ThirdPartyLicensesFile).tmp&quot;"
+    <Exec Command="dotnet tool run nuget-license -i &quot;$(MSBuildProjectFullPath)&quot; -t --exclude-publish-false -a &quot;@(LicenseText->'%(Filename)', ';')&quot; -ignore &quot;Avalonia.BuildServices&quot; -o JsonPretty -fo &quot;$(ThirdPartyLicensesFile).tmp&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)"
           IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_NuGetLicenseExitCode" />
@@ -125,10 +125,6 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
-      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
-      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
-    </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
 
