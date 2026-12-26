@@ -106,6 +106,28 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.True(bases.IsEmpty);
     }
 
+    [AvaloniaFact]
+    public async Task IsEmptyCardShown_WhileImporting_IsFalseUntilItEndsWithoutAGame()
+    {
+        await bases.LoadAsync();
+        Assert.True(bases.IsEmptyCardShown);
+        List<string?> changed = [];
+        bases.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Task import;
+        using (await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken))
+        {
+            import = bases.ImportAsync([await WriteAsync("game.iso", Image)]);
+            await WaitForAsync(() => bases.IsImporting);
+            Assert.False(bases.IsEmptyCardShown);
+            Assert.Contains(nameof(BasesViewModel.IsEmptyCardShown), changed);
+
+            bases.CloseImportCommand.Execute(bases.Imports[0]);
+            await import;
+        }
+
+        Assert.True(bases.IsEmptyCardShown);
+    }
+
     [Fact]
     public async Task LoadAsync_LostRecord_ListsTheBaseAsUnreadable()
     {

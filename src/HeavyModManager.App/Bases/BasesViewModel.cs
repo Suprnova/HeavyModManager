@@ -25,13 +25,18 @@ internal sealed partial class BasesViewModel(
     /// The bases, and after them the ones that can't be read, or <see langword="null"/> until the data folder has been read.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(IsEmptyCardShown))]
     public partial IReadOnlyList<BaseCard>? Bases { get; private set; }
 
     /// <summary>
     /// Whether the data folder was read and has no bases.
     /// </summary>
     public bool IsEmpty => Bases is [];
+
+    /// <summary>
+    /// Whether to say that there are no games, which an import is about to change.
+    /// </summary>
+    public bool IsEmptyCardShown => IsEmpty && !IsImporting;
 
     /// <summary>
     /// The games there are bases for, and their platforms, or <see langword="null"/> until the data folder has been read.
@@ -54,6 +59,7 @@ internal sealed partial class BasesViewModel(
     /// Whether imports are running, except for one that has only just started.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmptyCardShown))]
     public partial bool IsImporting { get; private set; }
 
     public async Task LoadAsync()
