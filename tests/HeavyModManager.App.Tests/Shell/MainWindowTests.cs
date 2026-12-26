@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HeavyModManager.App.Bases;
+using HeavyModManager.App.Lang;
 using HeavyModManager.App.Shell;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
@@ -65,6 +66,17 @@ public sealed class MainWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task BaseMenu_Rename_OpensItsDialog()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+
+        ClickInMenu(window, viewModel, Strings.BasesRename);
+
+        Assert.IsType<RenameViewModel>(viewModel.Dialog);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Rename_TypedNameAndEnter_RenamesTheBase()
     {
         (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
@@ -78,6 +90,17 @@ public sealed class MainWindowTests : IDisposable
 
         Assert.Null(viewModel.Dialog);
         window.Close();
+    }
+
+    private static void ClickInMenu(MainWindow window, MainViewModel viewModel, string label)
+    {
+        viewModel.NavigateCommand.Execute(viewModel.SecondaryItems[0]);
+        Dispatcher.UIThread.RunJobs();
+        Button more = window.GetVisualDescendants().OfType<Button>().Single(button => button.Flyout is not null && button.IsEffectivelyVisible);
+        more.MouseClick();
+        MenuFlyout menu = Assert.IsType<MenuFlyout>(more.Flyout);
+        menu.Items.OfType<MenuItem>().Single(item => label.Equals(item.Header)).MouseClick();
+        Dispatcher.UIThread.RunJobs();
     }
 
     private async Task<(MainWindow Window, MainViewModel ViewModel)> ShowWithABaseAsync()

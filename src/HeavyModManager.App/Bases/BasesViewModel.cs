@@ -68,6 +68,7 @@ internal sealed partial class BasesViewModel(
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmptyCardShown))]
+    [NotifyCanExecuteChangedFor(nameof(RenameCommand), nameof(RemoveCommand))]
     public partial bool IsBusy { get; private set; }
 
     public async Task LoadAsync()
@@ -199,7 +200,10 @@ internal sealed partial class BasesViewModel(
         }
     }
 
-    [RelayCommand]
+    // The data folder is locked during a job, so these would only wait for it.
+    private bool CanChange() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void Rename(BaseCard card) =>
         showDialog(new RenameViewModel(
             card.Name,
@@ -227,7 +231,7 @@ internal sealed partial class BasesViewModel(
         showToast(error is null ? null : new(DisplayNames.Format(Strings.RenameBaseFailed, card.Name, error), ToastKind.Error));
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChange))]
     private void Remove(BaseCard card) =>
         showDialog(new MessageViewModel(
             DisplayNames.Format(Strings.RemoveBaseTitle, card.Name),

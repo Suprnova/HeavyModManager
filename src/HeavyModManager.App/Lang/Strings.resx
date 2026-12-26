@@ -316,6 +316,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesRename" xml:space="preserve">
     <value>Rename</value>
   </data>
+  <data name="BasesMore" xml:space="preserve">
+    <value>More actions</value>
+  </data>
   <data name="RenameBaseTitle" xml:space="preserve">
     <value>Rename game</value>
   </data>

@@ -117,16 +117,22 @@
                                                 IsVisible="{Binding CanRepair}"
                                                 Click="Repair" />
                                         <Button Theme="{StaticResource TonalButton}"
-                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsBusy}"
-                                                IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                Content="{x:Static lang:Strings.BasesRename}"
-                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RenameCommand}"
-                                                CommandParameter="{Binding}" />
-                                        <Button Theme="{StaticResource TonalButton}"
-                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsBusy}"
-                                                Content="{x:Static lang:Strings.BasesRemove}"
-                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
-                                                CommandParameter="{Binding}" />
+                                                Padding="14,8"
+                                                Content="•••"
+                                                AutomationProperties.Name="{x:Static lang:Strings.BasesMore}"
+                                                ToolTip.Tip="{x:Static lang:Strings.BasesMore}">
+                                            <Button.Flyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{x:Static lang:Strings.BasesRename}"
+                                                              IsVisible="{Binding IsReadable}"
+                                                              Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RenameCommand}"
+                                                              CommandParameter="{Binding}" />
+                                                    <MenuItem Header="{x:Static lang:Strings.BasesRemove}"
+                                                              Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
+                                                              CommandParameter="{Binding}" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                     </StackPanel>
                                     <StackPanel Spacing="4">
                                         <DockPanel HorizontalAlignment="Left">

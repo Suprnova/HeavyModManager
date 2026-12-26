@@ -65,6 +65,8 @@ internal sealed class BaseCard
     /// </summary>
     public string? Source { get; }
 
+    public bool IsReadable => Problem is null;
+
     /// <summary>
     /// Why the base can't be read, or <see langword="null"/> if it can.
     /// </summary>
