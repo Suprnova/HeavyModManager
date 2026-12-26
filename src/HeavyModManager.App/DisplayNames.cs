@@ -49,7 +49,9 @@ internal static class DisplayNames
     /// <param name="title">The title the game gives itself, if it has one.</param>
     /// <param name="disc">What the game's disc is.</param>
     public static string GetDefaultName(string? title, DiscId disc) =>
-        Format(Strings.BaseDefaultName, title ?? GetName(disc.Game), GetName(disc.Platform), GetName(disc.Region));
+        Format(
+            disc.Revision is 0 ? Strings.BaseDefaultName : Strings.BaseDefaultNameWithRevision,
+            title ?? GetName(disc.Game), GetName(disc.Platform), GetName(disc.Region), disc.Revision);
 
     public static string Explain(UnreadableBaseReason reason) => reason switch
     {

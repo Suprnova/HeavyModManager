@@ -50,4 +50,11 @@ public class DisplayNamesTests
 
         Assert.Equal(expected, DisplayNames.FormatSize(bytes));
     }
+
+    [Theory]
+    [InlineData(null, 0, "Battle for Bikini Bottom (GameCube, USA)")]
+    [InlineData("My Title", 0, "My Title (GameCube, USA)")]
+    [InlineData("My Title", 1, "My Title (GameCube, USA, Rev 1)")]
+    public void GetDefaultName_Disc_NamesARevisionOnlyAfterTheFirst(string? title, byte revision, string expected) =>
+        Assert.Equal(expected, DisplayNames.GetDefaultName(title, new(Game.Bfbb, Platform.GameCube, Region.Usa, revision, "GQPE78")));
 }

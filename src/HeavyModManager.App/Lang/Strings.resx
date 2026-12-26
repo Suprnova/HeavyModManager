@@ -249,6 +249,9 @@
   <data name="BaseDefaultName" xml:space="preserve">
     <value>{0} ({1}, {2})</value>
   </data>
+  <data name="BaseDefaultNameWithRevision" xml:space="preserve">
+    <value>{0} ({1}, {2}, Rev {3})</value>
+  </data>
   <data name="SizeGigabytes" xml:space="preserve">
     <value>{0:N2} GB</value>
   </data>
