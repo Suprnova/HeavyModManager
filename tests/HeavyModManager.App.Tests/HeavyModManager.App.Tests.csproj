@@ -8,6 +8,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\HeavyModManager.Core.Tests\TempFolder.cs" Link="Core\TempFolder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\HeavyModManager.App\HeavyModManager.App.csproj" />
   </ItemGroup>
 

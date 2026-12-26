@@ -30,6 +30,12 @@
             <Setter Property="Padding" Value="32" />
         </Style>
 
+        <Style Selector="Border.inset">
+            <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+
         <Style Selector=":is(TextBlock).display, :is(TextBlock).headline, :is(TextBlock).title, :is(TextBlock).body, :is(TextBlock).caption, :is(TextBlock).mono">
             <Setter Property="Foreground" Value="{DynamicResource OnSurfaceBrush}" />
         </Style>
@@ -60,6 +66,11 @@
             <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="LineHeight" Value="18" />
+        </Style>
+        <!-- a folder path, on one line: wrapping would split it after the drive letter or inside a name -->
+        <Style Selector=":is(TextBlock).path">
+            <Setter Property="TextTrimming" Value="PathSegmentEllipsis" />
+            <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
         </Style>
         <Style Selector=":is(TextBlock).muted">
             <Setter Property="Foreground" Value="{DynamicResource OnSurfaceVariantBrush}" />

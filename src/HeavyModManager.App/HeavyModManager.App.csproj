@@ -6,6 +6,8 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PublishAot>true</PublishAot>
+    <!-- for the generated code that calls Windows -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NeutralLanguage>en</NeutralLanguage>
     <!-- releases pass a date version, like -p:Version=2027.03.14 -->
     <Version>0.0.0-dev</Version>

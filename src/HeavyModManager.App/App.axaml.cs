@@ -1,8 +1,11 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using HeavyModManager.App.Behaviors;
+using HeavyModManager.App.Onboarding;
 using HeavyModManager.App.Shell;
+using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App;
 
@@ -18,8 +21,29 @@ internal sealed partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow { DataContext = new MainViewModel() };
+            desktop.MainWindow = CreateFirstWindow(desktop);
 
         base.OnFrameworkInitializationCompleted();
     }
+
+    private static Window CreateFirstWindow(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        DataFolderLocator locator = new();
+        SettingsFile settings = SettingsFile.CreateDefault();
+        string? saved = settings.Load().DataFolder;
+        if (locator.Find(saved) is not null)
+            return CreateMainWindow();
+
+        OnboardingWindow onboarding = new();
+        onboarding.DataContext = new OnboardingViewModel(locator, settings, saved, _ =>
+        {
+            // Shown first, because the app exits when its last window closes.
+            desktop.MainWindow = CreateMainWindow();
+            desktop.MainWindow.Show();
+            onboarding.Close();
+        });
+        return onboarding;
+    }
+
+    private static MainWindow CreateMainWindow() => new() { DataContext = new MainViewModel() };
 }

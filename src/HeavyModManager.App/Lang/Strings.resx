@@ -117,11 +117,38 @@
   <data name="DialogClose" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="OnboardingTitle" xml:space="preserve">
+    <value>Where should your games go?</value>
+  </data>
+  <data name="OnboardingDescription" xml:space="preserve">
+    <value>Heavy Mod Manager keeps its own copy of each game you import, along with your mods. They all go in one folder, and each game takes up a few gigabytes. You can change the folder later in Settings.</value>
+  </data>
+  <data name="OnboardingBrowse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="OnboardingContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="OnboardingMissing" xml:space="preserve">
+    <value>Heavy Mod Manager can't find this folder, which holds your games and mods. If it's on a drive that isn't connected, close the app, connect the drive, and open the app again. You can also choose another folder, or continue to start over with an empty one.</value>
+  </data>
+  <data name="OnboardingAppFolderNotWritable" xml:space="preserve">
+    <value>Heavy Mod Manager can't save files next to itself, so this folder was picked instead.</value>
+  </data>
+  <data name="OnboardingAppFolderSynced" xml:space="preserve">
+    <value>Heavy Mod Manager is in a folder that OneDrive syncs. This folder was picked instead, so that OneDrive doesn't upload your games.</value>
+  </data>
+  <data name="OnboardingNotWritable" xml:space="preserve">
+    <value>Heavy Mod Manager can't save files in this folder. Choose another one.</value>
+  </data>
+  <data name="OnboardingSynced" xml:space="preserve">
+    <value>OneDrive syncs this folder, so it would upload gigabytes of game files. It's better to choose another one.</value>
+  </data>
   <data name="DataFolderReadme" xml:space="preserve">
     <value>This folder holds the games and mods that Heavy Mod Manager has imported.
 
 bases/      Each imported game, at its real paths. Look around, and copy files out freely.
-recovered/  Files of yours that were in a game's folder when it was deleted.
+recovered/  Files of yours that were in a game's folder when it was repaired or deleted.
 
 Don't edit files in here. They're protected, because games and mods share them.
 Copy a file somewhere else, and edit the copy.

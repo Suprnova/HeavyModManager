@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:onboarding="using:HeavyModManager.App.Onboarding"
+        xmlns:lang="using:HeavyModManager.App.Lang"
+        x:Class="HeavyModManager.App.Onboarding.OnboardingWindow"
+        x:ClassModifier="internal"
+        x:DataType="onboarding:OnboardingViewModel"
+        Icon="/Assets/icon.ico"
+        Title="{x:Static lang:Strings.AppTitle}"
+        Width="720"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SurfaceBrush}">
+    <StackPanel>
+        <StackPanel Margin="40" Spacing="24">
+            <Image Source="/Assets/icon.ico"
+                   Width="72" Height="72"
+                   HorizontalAlignment="Left"
+                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+            <StackPanel Spacing="8">
+                <TextBlock Classes="display" Text="{x:Static lang:Strings.OnboardingTitle}" />
+                <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{x:Static lang:Strings.OnboardingDescription}" />
+            </StackPanel>
+
+            <DockPanel>
+                <Button DockPanel.Dock="Right"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        Theme="{StaticResource TonalButton}"
+                        Content="{x:Static lang:Strings.OnboardingBrowse}"
+                        Click="Browse" />
+                <Border Classes="inset">
+                    <SelectableTextBlock Classes="mono path" Text="{Binding Folder}" />
+                </Border>
+            </DockPanel>
+
+            <TextBlock Classes="body"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"
+                       Text="{Binding Notice}"
+                       IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+
+        <Border Padding="40,16"
+                Background="{DynamicResource SurfaceContainerLowBrush}"
+                BorderBrush="{DynamicResource OutlineVariantBrush}"
+                BorderThickness="0,1,0,0">
+            <Button HorizontalAlignment="Center"
+                    Theme="{StaticResource FilledButton}"
+                    IsDefault="True"
+                    Content="{x:Static lang:Strings.OnboardingContinue}"
+                    Command="{Binding ContinueCommand}" />
+        </Border>
+    </StackPanel>
+</Window>
