@@ -5,7 +5,14 @@ namespace HeavyModManager.App.Dialogs;
 /// <summary>
 /// A dialog shown over the window. Its subclass's view is the dialog's body.
 /// </summary>
-internal abstract class DialogViewModel(string title) : ObservableObject
+/// <param name="title">The dialog's heading.</param>
+/// <param name="confirmLabel">What the button that confirms the dialog says, or <see langword="null"/> if the dialog can only be closed.</param>
+/// <param name="confirm">Called after the dialog is confirmed and closed.</param>
+internal abstract class DialogViewModel(string title, string? confirmLabel = null, Action? confirm = null) : ObservableObject
 {
     public string Title { get; } = title;
+
+    public string? ConfirmLabel { get; } = confirmLabel;
+
+    public void Confirm() => confirm?.Invoke();
 }

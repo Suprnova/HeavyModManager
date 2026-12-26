@@ -88,6 +88,14 @@ internal sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CloseDialog() => Dialog = null;
 
+    [RelayCommand]
+    private void ConfirmDialog()
+    {
+        DialogViewModel? confirmed = Dialog;
+        Dialog = null;
+        confirmed?.Confirm();
+    }
+
     /// <summary>
     /// The latest message over the page. It stays after it closes, so that it can fade out.
     /// </summary>

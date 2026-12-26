@@ -23,12 +23,22 @@
                         Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
                 <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Title}" />
             </DockPanel>
-            <Button DockPanel.Dock="Bottom"
-                    Margin="0,24,0,0"
-                    HorizontalAlignment="Right"
-                    Theme="{StaticResource FilledButton}"
-                    Content="{x:Static lang:Strings.DialogClose}"
-                    Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
+            <Panel DockPanel.Dock="Bottom" Margin="0,24,0,0" HorizontalAlignment="Right">
+                <Button Theme="{StaticResource FilledButton}"
+                        Content="{x:Static lang:Strings.DialogClose}"
+                        IsVisible="{Binding ConfirmLabel, Converter={x:Static ObjectConverters.IsNull}}"
+                        Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
+                <StackPanel Orientation="Horizontal"
+                            Spacing="8"
+                            IsVisible="{Binding ConfirmLabel, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <Button Theme="{StaticResource TonalButton}"
+                            Content="{x:Static lang:Strings.DialogCancel}"
+                            Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
+                    <Button Theme="{StaticResource FilledButton}"
+                            Content="{Binding ConfirmLabel}"
+                            Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).ConfirmDialogCommand}" />
+                </StackPanel>
+            </Panel>
             <ContentControl Content="{Binding}" />
         </DockPanel>
     </Border>

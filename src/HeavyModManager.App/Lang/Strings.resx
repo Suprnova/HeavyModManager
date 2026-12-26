@@ -157,4 +157,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
 </value>
     <comment>README.txt in the data folder. "bases/" and "recovered/" are real folder names, so they stay the same in every language.</comment>
   </data>
+  <data name="DialogCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
 </root>
