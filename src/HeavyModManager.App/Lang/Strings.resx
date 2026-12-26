@@ -192,6 +192,9 @@
   <data name="ImportUnsupportedFormat" xml:space="preserve">
     <value>This isn't a GameCube disc that can be imported. Choose an ISO or GCM image that isn't compressed, or an extracted folder that contains "sys" and "files".</value>
   </data>
+  <data name="ImportOwnFolder" xml:space="preserve">
+    <value>Heavy Mod Manager made this folder from a game you already imported. Choose your own copy instead.</value>
+  </data>
   <data name="ImportNotAGame" xml:space="preserve">
     <value>This disc isn't a game that Heavy Mod Manager supports.</value>
   </data>

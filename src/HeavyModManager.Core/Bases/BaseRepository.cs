@@ -61,6 +61,9 @@ public sealed class BaseRepository
         Task.Run(
             async () =>
             {
+                if (IsOwnFolder(path))
+                    return new OwnFolder();
+
                 try
                 {
                     using IDisc? disc = OpenDisc(path);
@@ -426,6 +429,13 @@ public sealed class BaseRepository
     private RecoveredFolder GetRecoveredFolder(string id) => new(Path.Combine(dataFolder, "recovered", id));
 
     private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
+
+    // A damaged game there would be imported again as another one.
+    private bool IsOwnFolder(string path)
+    {
+        string relative = Path.GetRelativePath(dataFolder, path);
+        return Directory.Exists(path) && !Path.IsPathRooted(relative) && relative.Split(Path.DirectorySeparatorChar)[0] is not "..";
+    }
 
     private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? FolderDisc.TryOpen(path) : GameCubeDisc.TryOpen(path);
 

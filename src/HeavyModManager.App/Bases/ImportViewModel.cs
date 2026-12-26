@@ -32,6 +32,7 @@ internal sealed class ImportViewModel(string source, BaseCard? repairs) : JobVie
         Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, repaired.Base.Name), ToastKind.Success),
         AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, existing.Base.Name), ToastKind.Info),
         UnsupportedFormat => new(Strings.ImportUnsupportedFormat, ToastKind.Error),
+        OwnFolder => new(Strings.ImportOwnFolder, ToastKind.Error),
         NotAGame => new(Strings.ImportNotAGame, ToastKind.Error),
         Damaged => new(Strings.ImportDamaged, ToastKind.Error),
         NewerFormat => new(Strings.ImportNewerFormat, ToastKind.Error),

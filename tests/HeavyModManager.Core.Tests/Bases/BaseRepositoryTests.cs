@@ -149,6 +149,17 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_FolderOfABase_IsRefused()
+    {
+        Base imported = await ImportNewAsync(image);
+        await ReplaceAsync(BootPath(imported), "damaged");
+
+        Assert.IsType<OwnFolder>(await repository.ImportAsync(FolderPath(imported), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Single(repository.Load().Bases);
+    }
+
+    [Fact]
     public async Task ImportAsync_MissingObject_RepairsTheBase()
     {
         Base imported = await ImportNewAsync(image);

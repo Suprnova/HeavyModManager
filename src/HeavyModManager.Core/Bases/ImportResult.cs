@@ -20,6 +20,9 @@ public sealed record Repaired(Base Base) : ImportResult;
 /// <summary>The file or folder isn't in a format that can be imported.</summary>
 public sealed record UnsupportedFormat : ImportResult;
 
+/// <summary>The folder is in the data folder, so it's the app's own copy of a game.</summary>
+public sealed record OwnFolder : ImportResult;
+
 /// <summary>The disc isn't one of the games that mods can target.</summary>
 public sealed record NotAGame : ImportResult;
 
