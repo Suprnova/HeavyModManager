@@ -124,6 +124,12 @@ public sealed class ObjectStore(string dataFolder)
         }
     }
 
+    /// <summary>
+    /// Works out what the entry of a file's contents is, without storing them.
+    /// </summary>
+    internal static Task<ManifestEntry> HashAsync(Stream contents, CancellationToken cancellationToken) =>
+        HashAsync(contents, copy: null, onRead: null, cancellationToken);
+
     private static async Task<ManifestEntry> HashAsync(Stream contents, SafeFileHandle? copy, Action<int>? onRead, CancellationToken cancellationToken)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -187,7 +193,7 @@ public sealed class ObjectStore(string dataFolder)
     internal static async Task<bool> HasContentsAsync(string path, ContentHash hash, CancellationToken cancellationToken)
     {
         using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return (await HashAsync(file, copy: null, onRead: null, cancellationToken).ConfigureAwait(false)).Hash == hash;
+        return (await HashAsync(file, cancellationToken).ConfigureAwait(false)).Hash == hash;
     }
 
     /// <summary>

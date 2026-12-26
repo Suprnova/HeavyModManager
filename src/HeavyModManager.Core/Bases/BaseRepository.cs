@@ -58,28 +58,27 @@ public sealed class BaseRepository
     /// <exception cref="IOException">The disc can't be read, or the data folder can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The disc or the data folder isn't accessible.</exception>
     public Task<ImportResult> ImportAsync(string path, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        Task.Run(
-            async () =>
-            {
-                if (IsOwnFolder(path))
-                    return new OwnFolder();
+        OpenAsync(path, disc => ImportAsync(disc, GetFileName(path), progress, cancellationToken), cancellationToken);
 
-                try
-                {
-                    using IDisc? disc = OpenDisc(path);
-                    return disc switch
-                    {
-                        null => new UnsupportedFormat(),
-                        { Id.Game: Game.Unknown } => new NotAGame(),
-                        _ => await ImportAsync(disc, GetFileName(path), progress, cancellationToken).ConfigureAwait(false),
-                    };
-                }
-                catch (InvalidDataException)
-                {
-                    return new Damaged();
-                }
-            },
-            cancellationToken);
+    /// <summary>
+    /// Restores the files a base has lost, or its record, from a copy of its disc, waiting for any other change to the data folder to finish first.
+    /// </summary>
+    /// <remarks>
+    /// Only the lost files are read. If the base's record is lost, the whole disc is, because nothing else says which files the base needs.
+    /// </remarks>
+    /// <param name="id">The ID of the base.</param>
+    /// <param name="path">The path of the image, or of the folder that holds <c>sys/</c> and <c>files/</c>.</param>
+    /// <param name="progress">Told about progress at most once per percent, starting when it's known how much there is to read.</param>
+    /// <param name="cancellationToken">Cancels the repair. Files already restored are kept.</param>
+    /// <returns><see cref="Repaired"/>, or why the base wasn't. <see cref="WrongDisc"/> means that the disc doesn't have the files.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record.</exception>
+    /// <exception cref="IOException">The disc can't be read, or the data folder can't be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The disc or the data folder isn't accessible.</exception>
+    public Task<ImportResult> RepairAsync(string id, string path, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ThrowIfNotAName(id);
+        return OpenAsync(path, disc => RepairAsync(id, disc, GetFileName(path), progress, cancellationToken), cancellationToken);
+    }
 
     /// <summary>
     /// Reads the record of every base. This doesn't wait for other changes to the data folder.
@@ -316,9 +315,6 @@ public sealed class BaseRepository
 
     private async Task<ImportResult> ImportAsync(IDisc disc, string fileName, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
-        // Checks every path before anything is stored. The hashes aren't known yet.
-        _ = new Manifest(disc.Files.Select(file => KeyValuePair.Create(file.Path, new ManifestEntry(default, file.Size))));
-
         using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
         long total = disc.Files.Sum(file => file.Size);
@@ -351,6 +347,86 @@ public sealed class BaseRepository
         records.Write(imported);
         await CreateFolderAsync(imported).ConfigureAwait(false);
         return damaged.Contains(imported.Id) ? new Repaired(imported) : new Imported(imported);
+    }
+
+    private Task<ImportResult> OpenAsync(string path, Func<IDisc, Task<ImportResult>> use, CancellationToken cancellationToken) =>
+        Task.Run(
+            async () =>
+            {
+                if (IsOwnFolder(path))
+                    return new OwnFolder();
+
+                try
+                {
+                    using IDisc? disc = OpenDisc(path);
+                    if (disc is null)
+                        return new UnsupportedFormat();
+                    if (disc.Id.Game is Game.Unknown)
+                        return new NotAGame();
+
+                    // Checks every path before anything is stored. The hashes aren't known yet.
+                    _ = new Manifest(disc.Files.Select(file => KeyValuePair.Create(file.Path, new ManifestEntry(default, file.Size))));
+                    return await use(disc).ConfigureAwait(false);
+                }
+                catch (InvalidDataException)
+                {
+                    return new Damaged();
+                }
+            },
+            cancellationToken);
+
+    private async Task<ImportResult> RepairAsync(string id, IDisc disc, string fileName, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        using (await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false))
+        {
+            if (records.Read(id).Base is { } found)
+                return await RestoreAsync(found, disc, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        Dictionary<string, ManifestEntry> entries = [];
+        foreach (DiscFile file in disc.Files)
+        {
+            using Stream contents = file.OpenRead();
+            entries.Add(file.Path, await ObjectStore.HashAsync(contents, cancellationToken).ConfigureAwait(false));
+        }
+
+        return Base.Create(fileName, disc.Id, new(entries)).Id == id
+            ? await ImportAsync(disc, fileName, progress, cancellationToken).ConfigureAwait(false)
+            : new WrongDisc();
+    }
+
+    private async Task<ImportResult> RestoreAsync(Base value, IDisc disc, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough: false, progress: null, cancellationToken).ConfigureAwait(false);
+        Dictionary<string, DiscFile> files = disc.Files.ToDictionary(file => file.Path);
+        (ManifestEntry Entry, DiscFile? File)[] sources =
+        [
+            .. lost
+                .GroupBy(path => value.Manifest.Entries[path])
+                .Select(paths => (paths.Key, paths.Select(path => files.GetValueOrDefault(path)).FirstOrDefault(file => file?.Size == paths.Key.Size))),
+        ];
+
+        if (sources.Any(source => source.File is null))
+            return new WrongDisc();
+
+        long total = sources.Sum(source => source.Entry.Size);
+        long missing = total - getFreeSpace(dataFolder);
+        if (missing > 0)
+            return new NotEnoughSpace(missing);
+
+        Reporter reporter = new(progress, total);
+        foreach ((ManifestEntry entry, DiscFile? file) in sources)
+        {
+            using Stream contents = file!.OpenRead();
+            if (await store.AddAsync(contents, size => reporter.Add(size), cancellationToken).ConfigureAwait(false) != entry)
+            {
+                Sweep();
+                return new WrongDisc();
+            }
+        }
+
+        await CreateFolderAsync(value).ConfigureAwait(false);
+        return new Repaired(value);
     }
 
     private static string MakeUnique(string name, IEnumerable<Base> others)

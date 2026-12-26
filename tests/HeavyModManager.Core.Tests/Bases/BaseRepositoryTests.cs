@@ -175,6 +175,50 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RepairAsync_LostFile_TakesOnlyThatFromTheDisc()
+    {
+        Base imported = await ImportNewAsync(image);
+        string[] objects = StoredObjects();
+        LoseBoot(imported);
+        GameCubeImage similar = new(("boot.HIP", [1, 2, 3], 0), ("b1", null, 4), ("b101.HIP", [8, 8], 0));
+
+        Assert.Equal(imported.Id, Assert.IsType<Repaired>(await RepairAsync(imported, similar)).Base.Id);
+
+        Assert.Equal(objects, StoredObjects());
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(BootPath(imported), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task RepairAsync_DiscWithoutTheLostFile_ChangesNothing()
+    {
+        Base imported = await ImportNewAsync(image);
+        LoseBoot(imported);
+        string[] objects = StoredObjects();
+
+        Assert.IsType<WrongDisc>(await RepairAsync(imported, OtherImage));
+        Assert.IsType<WrongDisc>(await RepairAsync(imported, new(("boot.HIP", [1, 2, 3, 4], 0))));
+
+        Assert.Equal(objects, StoredObjects());
+        Assert.Equal(imported.Id, Assert.Single(repository.Load().Bases).Id);
+        Assert.False(repository.IsComplete(imported));
+    }
+
+    [Fact]
+    public async Task RepairAsync_DamagedRecord_NeedsTheSameDisc()
+    {
+        Base imported = await ImportNewAsync(image);
+        await File.WriteAllTextAsync(RecordPath(imported), "broken", TestContext.Current.CancellationToken);
+        string[] objects = StoredObjects();
+
+        Assert.IsType<WrongDisc>(await RepairAsync(imported, OtherImage));
+        Assert.Empty(repository.Load().Bases);
+        Assert.Equal(objects, StoredObjects());
+
+        Assert.IsType<Repaired>(await RepairAsync(imported, image));
+        Assert.Equal(imported.Id, Assert.Single(repository.Load().Bases).Id);
+    }
+
+    [Fact]
     public async Task IsComplete_TruncatedObject_IsFalse()
     {
         Base imported = await ImportNewAsync(image);
@@ -907,6 +951,18 @@ public sealed class BaseRepositoryTests : IDisposable
         Checked found = Assert.IsType<Checked>(result);
         Assert.Equal(recovered, found.RecoveredFiles);
         Assert.Equal(lost, found.LostFiles);
+    }
+
+    private async Task<ImportResult> RepairAsync(Base value, GameCubeImage disc)
+    {
+        await File.WriteAllBytesAsync(DiscPath("repair.iso"), disc.ToArray(), TestContext.Current.CancellationToken);
+        return await repository.RepairAsync(value.Id, DiscPath("repair.iso"), cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    private void LoseBoot(Base value)
+    {
+        File.Delete(BootObject(value));
+        File.Delete(BootPath(value));
     }
 
     // As an editor that saves a new file in place of the old one.

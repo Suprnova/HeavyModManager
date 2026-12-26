@@ -199,7 +199,7 @@
     <value>This disc isn't a game that Heavy Mod Manager supports.</value>
   </data>
   <data name="ImportDamaged" xml:space="preserve">
-    <value>This disc is damaged or incomplete, so it wasn't imported.</value>
+    <value>This disc is damaged or incomplete, so it can't be used.</value>
   </data>
   <data name="ImportNewerFormat" xml:space="preserve">
     <value>You already have this game, but a newer version of Heavy Mod Manager imported it. Update the app to use it.</value>
@@ -340,9 +340,6 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="ImportRepaired" xml:space="preserve">
     <value>"{0}" was repaired.</value>
   </data>
-  <data name="ImportNotTheRepair" xml:space="preserve">
-    <value>This is a different copy, so it was imported separately. "{0}" still needs repair.</value>
-  </data>
   <data name="JobSpeed" xml:space="preserve">
     <value>{0}/s</value>
   </data>
@@ -384,6 +381,27 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="ImportAlreadyQueued" xml:space="preserve">
     <value>"{0}" is already being imported.</value>
+  </data>
+  <data name="RepairRunning" xml:space="preserve">
+    <value>Repairing</value>
+  </data>
+  <data name="RepairNotDone" xml:space="preserve">
+    <value>Not repaired</value>
+  </data>
+  <data name="RepairNotDoneGame" xml:space="preserve">
+    <value>"{0}" wasn't repaired.</value>
+  </data>
+  <data name="RepairAlreadyQueued" xml:space="preserve">
+    <value>"{0}" is already being repaired.</value>
+  </data>
+  <data name="RepairCancelled" xml:space="preserve">
+    <value>The repair was cancelled.</value>
+  </data>
+  <data name="RepairFailed" xml:space="preserve">
+    <value>The repair failed. {0}</value>
+  </data>
+  <data name="RepairWrongDisc" xml:space="preserve">
+    <value>This isn't the right copy, so "{0}" still needs repair.</value>
   </data>
   <data name="VerifyRunning" xml:space="preserve">
     <value>Verifying</value>

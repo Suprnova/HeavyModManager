@@ -97,10 +97,10 @@ internal sealed partial class BasesViewModel(
     }
 
     /// <summary>
-    /// Imports games after the jobs that are already waiting. A file that's already in the queue isn't added again.
+    /// Imports games, or repairs one, after the jobs that are already waiting. A file that's already in the queue isn't added again.
     /// </summary>
     /// <param name="sources">The paths of the disc images, or of the extracted folders.</param>
-    /// <param name="repairs">The base the player wants to repair with them, if any.</param>
+    /// <param name="repairs">The base to repair with them, or <see langword="null"/> to import them.</param>
     /// <returns>A task that completes when every job is done.</returns>
     public Task ImportAsync(IEnumerable<string> sources, BaseCard? repairs = null)
     {

@@ -146,7 +146,7 @@ public sealed class BasesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_LostFiles_AreRepairedByTheSameDiscOnly()
+    public async Task Repair_LostFiles_NeedsTheRightDisc()
     {
         await ImportAsync("game.iso", Image);
         await LoseFilesAsync();
@@ -154,13 +154,12 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.True(damaged.IsIncomplete);
 
         await ImportAsync("other.iso", OtherImage, damaged);
-        Assert.Contains("different copy", toast!.Text, StringComparison.Ordinal);
-        Assert.Equal(2, bases.Bases!.Count);
-        Assert.Contains(bases.Bases, card => card.CanRepair);
+        Assert.Contains("isn't the right copy", toast!.Text, StringComparison.Ordinal);
+        Assert.True(Assert.Single(bases.Bases!).CanRepair);
 
         await ImportAsync("copy.iso", Image, damaged);
         Assert.Equal($"\"{DefaultName}\" was repaired.", toast.Text);
-        Assert.DoesNotContain(bases.Bases, card => card.CanRepair);
+        Assert.False(Assert.Single(bases.Bases!).CanRepair);
     }
 
     [AvaloniaFact]
