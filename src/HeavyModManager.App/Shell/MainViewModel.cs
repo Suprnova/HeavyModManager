@@ -9,7 +9,6 @@ using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
-using HeavyModManager.Core.Games;
 using System.Diagnostics.CodeAnalysis;
 
 namespace HeavyModManager.App.Shell;
@@ -33,6 +32,8 @@ internal sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<NavItem> SecondaryItems { get; }
 
+    public GamePickerViewModel GamePicker { get; } = new();
+
     [ObservableProperty]
     public partial NavItem SelectedItem { get; private set; }
 
@@ -53,22 +54,6 @@ internal sealed partial class MainViewModel : ObservableObject
     /// Whether the top bar shows the search box.
     /// </summary>
     public bool HasSearch => CurrentPage is HomeViewModel;
-
-    public IReadOnlyList<Game> Games { get; } = [.. Enum.GetValues<Game>().Where(game => game is not Game.Unknown)];
-
-    public IReadOnlyList<Platform> Platforms { get; } = [.. Enum.GetValues<Platform>().Where(platform => platform is not Platform.Unknown)];
-
-    /// <summary>
-    /// The game whose mods, setups and saves the pages show.
-    /// </summary>
-    [ObservableProperty]
-    public partial Game SelectedGame { get; set; } = Game.Bfbb;
-
-    /// <summary>
-    /// The platform of <see cref="SelectedGame"/> whose mods, setups and saves the pages show.
-    /// </summary>
-    [ObservableProperty]
-    public partial Platform SelectedPlatform { get; set; } = Platform.GameCube;
 
     [RelayCommand]
     [MemberNotNull(nameof(SelectedItem), nameof(CurrentPage))]

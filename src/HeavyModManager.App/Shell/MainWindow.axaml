@@ -3,8 +3,6 @@
         xmlns:dialogs="using:HeavyModManager.App.Dialogs"
         xmlns:shell="using:HeavyModManager.App.Shell"
         xmlns:toasts="using:HeavyModManager.App.Toasts"
-        xmlns:converters="using:HeavyModManager.App.Converters"
-        xmlns:games="using:HeavyModManager.Core.Games"
         xmlns:lang="using:HeavyModManager.App.Lang"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -88,12 +86,8 @@
             <StackPanel Spacing="8" />
         </ItemsPanelTemplate>
 
-        <DataTemplate x:Key="GameNameTemplate" x:DataType="games:Game">
-            <TextBlock Text="{Binding Converter={x:Static converters:DisplayNames.GameName}}" />
-        </DataTemplate>
-
-        <DataTemplate x:Key="PlatformNameTemplate" x:DataType="games:Platform">
-            <TextBlock Text="{Binding Converter={x:Static converters:DisplayNames.PlatformName}}" />
+        <DataTemplate x:Key="ChoiceTemplate" x:DataType="shell:Choice">
+            <TextBlock Text="{Binding Name}" />
         </DataTemplate>
 
         <ItemsPanelTemplate x:Key="OverlayPanel">
@@ -211,14 +205,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <ComboBox Classes="pill"
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarGame}"
-                                      ItemsSource="{Binding Games}"
-                                      SelectedItem="{Binding SelectedGame}"
-                                      ItemTemplate="{StaticResource GameNameTemplate}" />
+                                      ItemsSource="{Binding GamePicker.Games}"
+                                      SelectedItem="{Binding GamePicker.SelectedGame}"
+                                      ItemTemplate="{StaticResource ChoiceTemplate}" />
                             <ComboBox Classes="pill"
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarPlatform}"
-                                      ItemsSource="{Binding Platforms}"
-                                      SelectedItem="{Binding SelectedPlatform}"
-                                      ItemTemplate="{StaticResource PlatformNameTemplate}" />
+                                      ItemsSource="{Binding GamePicker.Platforms}"
+                                      SelectedItem="{Binding GamePicker.SelectedPlatform}"
+                                      ItemTemplate="{StaticResource ChoiceTemplate}" />
                         </StackPanel>
                     </StackPanel>
                 </DockPanel>

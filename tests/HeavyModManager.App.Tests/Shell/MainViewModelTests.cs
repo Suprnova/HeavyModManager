@@ -18,11 +18,11 @@ public class MainViewModelTests
 
     [Fact]
     public void Games_InPicker_ListEveryGameButUnknown() =>
-        Assert.Equal(Enum.GetValues<Game>().Where(game => game is not Game.Unknown), viewModel.Games);
+        Assert.Equal(Enum.GetValues<Game>().Where(game => game is not Game.Unknown), viewModel.GamePicker.Games.Select(choice => choice.Value));
 
     [Fact]
     public void Platforms_InPicker_ListEveryPlatformButUnknown() =>
-        Assert.Equal(Enum.GetValues<Platform>().Where(platform => platform is not Platform.Unknown), viewModel.Platforms);
+        Assert.Equal(Enum.GetValues<Platform>().Where(platform => platform is not Platform.Unknown), viewModel.GamePicker.Platforms.Select(choice => choice.Value));
 
     [Theory]
     [InlineData(typeof(HomeViewModel), true)]
