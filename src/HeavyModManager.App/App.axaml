@@ -204,6 +204,7 @@
         <DataTemplate DataType="library:LibraryViewModel"><library:LibraryView /></DataTemplate>
         <DataTemplate DataType="creator:CreatorViewModel"><creator:CreatorView /></DataTemplate>
         <DataTemplate DataType="bases:BasesViewModel"><bases:BasesView /></DataTemplate>
+        <DataTemplate DataType="bases:RenameViewModel"><bases:RenameView /></DataTemplate>
         <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
         <DataTemplate DataType="about:AboutViewModel"><about:AboutView /></DataTemplate>
         <DataTemplate DataType="dialogs:MessageViewModel"><dialogs:MessageView /></DataTemplate>

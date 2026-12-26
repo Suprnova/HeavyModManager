@@ -292,6 +292,18 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="RemoveBaseFailed" xml:space="preserve">
     <value>"{0}" couldn't be removed. {1}</value>
   </data>
+  <data name="BasesRename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="RenameBaseTitle" xml:space="preserve">
+    <value>Rename game</value>
+  </data>
+  <data name="RenameBaseTaken" xml:space="preserve">
+    <value>Another game already has this name.</value>
+  </data>
+  <data name="RenameBaseFailed" xml:space="preserve">
+    <value>"{0}" couldn't be renamed. {1}</value>
+  </data>
   <data name="ImportRepaired" xml:space="preserve">
     <value>"{0}" was repaired.</value>
   </data>

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace HeavyModManager.App.Dialogs;
 
@@ -17,12 +18,25 @@ internal sealed partial class DialogView : UserControl
         if (DataContext is not null)
         {
             returnFocus ??= TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
-            Dispatcher.UIThread.Post(() => CloseButton.Focus());
+            Dispatcher.UIThread.Post(FocusFirst, DispatcherPriority.Input);
         }
         else
         {
             returnFocus?.Focus();
             returnFocus = null;
+        }
+    }
+
+    private void FocusFirst()
+    {
+        if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault() is { } input)
+        {
+            input.Focus();
+            input.SelectAll();
+        }
+        else
+        {
+            CloseButton.Focus();
         }
     }
 }

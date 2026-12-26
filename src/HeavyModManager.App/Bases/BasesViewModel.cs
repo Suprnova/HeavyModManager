@@ -180,6 +180,34 @@ internal sealed partial class BasesViewModel(
     }
 
     [RelayCommand]
+    private void Rename(BaseCard card) =>
+        showDialog(new RenameViewModel(
+            card.Name,
+            [.. Bases!.Where(other => other.Id != card.Id).Select(other => other.Name)],
+            async name => await RenameAsync(card, name)));
+
+    private async Task RenameAsync(BaseCard card, string name)
+    {
+        string? error;
+        try
+        {
+            error = await repository.RenameAsync(card.Id, name) switch
+            {
+                Renamed => null,
+                NameTaken => Strings.RenameBaseTaken,
+                NotRenamed notRenamed => DisplayNames.Explain(notRenamed.Reason),
+            };
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error = exception.Message;
+        }
+
+        await LoadAsync();
+        showToast(error is null ? null : new(DisplayNames.Format(Strings.RenameBaseFailed, card.Name, error), ToastKind.Error));
+    }
+
+    [RelayCommand]
     private void Remove(BaseCard card) =>
         showDialog(new MessageViewModel(
             DisplayNames.Format(Strings.RemoveBaseTitle, card.Name),

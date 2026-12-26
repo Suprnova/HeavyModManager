@@ -120,6 +120,38 @@ public sealed class BaseRepository
     }
 
     /// <summary>
+    /// Changes a base's name, waiting for any other change to the data folder to finish first. Its ID stays the same.
+    /// </summary>
+    /// <param name="id">The ID of the base.</param>
+    /// <param name="name">The new name. Spaces around it are left out.</param>
+    /// <param name="cancellationToken">Stops waiting.</param>
+    /// <returns>Whether the base was renamed. Names that differ only in case count as the same.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record, or <paramref name="name"/> is empty.</exception>
+    /// <exception cref="IOException">The record is in use.</exception>
+    /// <exception cref="UnauthorizedAccessException">The data folder isn't writable.</exception>
+    public Task<RenameResult> RenameAsync(string id, string name, CancellationToken cancellationToken = default)
+    {
+        ThrowIfNotAName(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return Task.Run<RenameResult>(
+            async () =>
+            {
+                using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+                (Base? found, UnreadableBaseReason? reason) = records.TryRead(id);
+                if (found is null)
+                    return new NotRenamed(reason ?? UnreadableBaseReason.Damaged);
+
+                Base renamed = found with { Name = name.Trim() };
+                if (Load().Bases.Any(other => other.Id != id && other.Name.Equals(renamed.Name, StringComparison.OrdinalIgnoreCase)))
+                    return new NameTaken();
+
+                records.Write(renamed);
+                return new Renamed(renamed);
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Deletes a base and the stored files that nothing else needs, waiting for any other change to the data folder to finish first.
     /// </summary>
     /// <remarks>

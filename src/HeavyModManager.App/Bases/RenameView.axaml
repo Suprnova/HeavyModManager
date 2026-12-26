@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:bases="using:HeavyModManager.App.Bases"
+             xmlns:shell="using:HeavyModManager.App.Shell"
+             xmlns:lang="using:HeavyModManager.App.Lang"
+             x:Class="HeavyModManager.App.Bases.RenameView"
+             x:ClassModifier="internal"
+             x:DataType="bases:RenameViewModel">
+    <StackPanel Spacing="8">
+        <TextBox MaxLength="100"
+                 AutomationProperties.Name="{x:Static lang:Strings.RenameBaseTitle}"
+                 Text="{Binding Name}">
+            <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).ConfirmDialogCommand}" />
+            </TextBox.KeyBindings>
+        </TextBox>
+        <!-- keeps its space, so the dialog doesn't grow while typing -->
+        <TextBlock Classes="caption"
+                   Foreground="{DynamicResource OnErrorContainerBrush}"
+                   AutomationProperties.LiveSetting="Polite"
+                   Opacity="{Binding IsTaken, Converter={x:Static bases:RenameView.ErrorOpacity}}"
+                   Text="{x:Static lang:Strings.RenameBaseTaken}" />
+    </StackPanel>
+</UserControl>

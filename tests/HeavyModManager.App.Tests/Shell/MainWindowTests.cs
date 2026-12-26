@@ -1,7 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HeavyModManager.App.Bases;
 using HeavyModManager.App.Shell;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
@@ -19,15 +22,7 @@ public sealed class MainWindowTests : IDisposable
     [AvaloniaFact]
     public async Task GamePicker_GameWithoutABase_KeepsShowingTheSelectedOne()
     {
-        string dataFolder = Path.Combine(folder.FullPath, "data");
-        string disc = Path.Combine(folder.FullPath, "game.iso");
-        await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
-        BaseRepository repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
-        await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
-        MainViewModel viewModel = new(repository, dataFolder);
-        MainWindow window = new() { DataContext = viewModel };
-        window.Show();
-        await viewModel.StartAsync();
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
         ComboBox picker = window.GetVisualDescendants().OfType<ComboBox>().First();
         picker.IsDropDownOpen = true;
         Dispatcher.UIThread.RunJobs();
@@ -39,5 +34,43 @@ public sealed class MainWindowTests : IDisposable
         Assert.Same(viewModel.GamePicker.SelectedGame, picker.SelectedItem);
         Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame.Value);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Rename_TypedNameAndEnter_RenamesTheBase()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+        BasesViewModel bases = (BasesViewModel)viewModel.SecondaryItems[0].Page;
+        bases.RenameCommand.Execute(bases.Bases![0]);
+        Dispatcher.UIThread.RunJobs();
+
+        window.KeyTextInput("My Game");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        await WaitForAsync(() => bases.Bases![0].Name == "My Game");
+
+        Assert.Null(viewModel.Dialog);
+        window.Close();
+    }
+
+    private async Task<(MainWindow Window, MainViewModel ViewModel)> ShowWithABaseAsync()
+    {
+        string dataFolder = Path.Combine(folder.FullPath, "data");
+        string disc = Path.Combine(folder.FullPath, "game.iso");
+        await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
+        BaseRepository repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
+        await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
+        MainViewModel viewModel = new(repository, dataFolder);
+        MainWindow window = new() { DataContext = viewModel };
+        window.Show();
+        await viewModel.StartAsync();
+        return (window, viewModel);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!condition())
+            await Task.Delay(10, timeout.Token);
     }
 }

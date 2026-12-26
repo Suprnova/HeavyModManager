@@ -118,6 +118,12 @@
                                                 Click="Repair" />
                                         <Button Theme="{StaticResource TonalButton}"
                                                 IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsImporting}"
+                                                IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                Content="{x:Static lang:Strings.BasesRename}"
+                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RenameCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Theme="{StaticResource TonalButton}"
+                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsImporting}"
                                                 Content="{x:Static lang:Strings.BasesRemove}"
                                                 Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
                                                 CommandParameter="{Binding}" />

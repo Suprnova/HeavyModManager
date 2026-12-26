@@ -14,5 +14,10 @@ internal abstract class DialogViewModel(string title, string? confirmLabel = nul
 
     public string? ConfirmLabel { get; } = confirmLabel;
 
-    public void Confirm() => confirm?.Invoke();
+    /// <summary>
+    /// Whether the dialog can be confirmed as it is now.
+    /// </summary>
+    public virtual bool CanConfirm => true;
+
+    public virtual void Confirm() => confirm?.Invoke();
 }

@@ -108,9 +108,11 @@ internal sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ConfirmDialog()
     {
-        DialogViewModel? confirmed = Dialog;
+        if (Dialog is not { CanConfirm: true } confirmed)
+            return;
+
         Dialog = null;
-        confirmed?.Confirm();
+        confirmed.Confirm();
     }
 
     /// <summary>

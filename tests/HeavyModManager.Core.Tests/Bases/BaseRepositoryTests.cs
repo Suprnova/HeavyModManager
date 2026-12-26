@@ -109,6 +109,46 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameAsync_NewName_IsKeptWhenTheDiscIsImportedAgain()
+    {
+        Base imported = await ImportNewAsync(image);
+
+        RenameResult result = await RenameAsync(imported, "  My Game ");
+
+        Assert.Equal("My Game", Assert.IsType<Renamed>(result).Base.Name);
+        Assert.Equal("My Game", Assert.IsType<AlreadyImported>(await ImportAsync(image)).Base.Name);
+        Assert.Equal("My Game", Assert.Single(repository.Load().Bases).Name);
+    }
+
+    [Fact]
+    public async Task RenameAsync_NameOfAnotherBase_IsRefused()
+    {
+        Base first = await ImportNewAsync(image);
+        Base second = await ImportNewAsync(OtherImage);
+
+        Assert.IsType<NameTaken>(await RenameAsync(second, first.Name.ToUpperInvariant()));
+
+        Assert.Equal([first.Name, second.Name], repository.Load().Bases.Select(found => found.Name).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task RenameAsync_OwnNameInAnotherCase_IsAllowed()
+    {
+        Base imported = await ImportNewAsync(image);
+
+        Assert.Equal("BFBB (USA)", Assert.IsType<Renamed>(await RenameAsync(imported, "BFBB (USA)")).Base.Name);
+    }
+
+    [Fact]
+    public async Task RenameAsync_LostRecord_SaysWhy()
+    {
+        Base imported = await ImportNewAsync(image);
+        File.Delete(RecordPath(imported));
+
+        Assert.Equal(new NotRenamed(UnreadableBaseReason.Missing), await RenameAsync(imported, "My Game"));
+    }
+
+    [Fact]
     public async Task ImportAsync_MissingObject_RepairsTheBase()
     {
         Base imported = await ImportNewAsync(image);
@@ -826,6 +866,8 @@ public sealed class BaseRepositoryTests : IDisposable
         await File.WriteAllBytesAsync(DiscPath(name), disc.ToArray(), TestContext.Current.CancellationToken);
         return await repository.ImportAsync(DiscPath(name), progress, TestContext.Current.CancellationToken);
     }
+
+    private Task<RenameResult> RenameAsync(Base value, string name) => repository.RenameAsync(value.Id, name, TestContext.Current.CancellationToken);
 
     private async Task AssertCheckedAsync(Base value, bool isThorough, string[] recovered, string[] lost)
     {

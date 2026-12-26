@@ -36,6 +36,7 @@
                             Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
                     <Button Theme="{StaticResource FilledButton}"
                             Content="{Binding ConfirmLabel}"
+                            IsEnabled="{Binding CanConfirm}"
                             Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).ConfirmDialogCommand}" />
                 </StackPanel>
             </Panel>
