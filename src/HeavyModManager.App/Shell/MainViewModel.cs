@@ -70,13 +70,15 @@ internal sealed partial class MainViewModel : ObservableObject
     public bool HasSearch => CurrentPage is HomeViewModel;
 
     /// <summary>
-    /// Loads the bases, then cleans up the data folder. Nothing else can be done without a base, so the page for importing one opens if there are none.
+    /// Loads the bases, says which ones need repair, then cleans up the data folder. Nothing else can be done without a base, so the page for importing one opens if there are none.
     /// </summary>
     public async Task StartAsync()
     {
         await bases.LoadAsync();
         if (bases.IsEmpty)
             Navigate(basesItem);
+        if (bases.DescribeDamage() is { } damage)
+            ShowToast(damage);
 
         try
         {

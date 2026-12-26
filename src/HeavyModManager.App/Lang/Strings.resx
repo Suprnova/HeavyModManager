@@ -304,6 +304,12 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesIncomplete" xml:space="preserve">
     <value>Files missing</value>
   </data>
+  <data name="BasesNeedRepairOne" xml:space="preserve">
+    <value>"{0}" needs repair. Go to Bases to fix it.</value>
+  </data>
+  <data name="BasesNeedRepairMany" xml:space="preserve">
+    <value>{0} games need repair. Go to Bases to fix them.</value>
+  </data>
   <data name="RemoveBaseTitle" xml:space="preserve">
     <value>Remove {0}?</value>
   </data>

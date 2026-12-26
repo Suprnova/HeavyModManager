@@ -89,6 +89,20 @@ public sealed class MainViewModelTests : IDisposable
         Assert.IsType<HomeViewModel>(viewModel.CurrentPage);
     }
 
+    [Fact]
+    public async Task StartAsync_BaseWithoutItsRecord_SaysItNeedsRepair()
+    {
+        await StartWithAsync("GQPE78");
+        Assert.False(viewModel.IsToastOpen);
+        string record = Directory.GetFiles(Path.Combine(folder.FullPath, "data", "manifests", "bases")).Single();
+        await File.WriteAllTextAsync(record, "broken", TestContext.Current.CancellationToken);
+
+        await viewModel.StartAsync();
+
+        Assert.True(viewModel.IsToastOpen);
+        Assert.Contains("needs repair", viewModel.Toast!.Text, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(nameof(MainViewModel.HasTopBar))]
     [InlineData(nameof(MainViewModel.HasSearch))]

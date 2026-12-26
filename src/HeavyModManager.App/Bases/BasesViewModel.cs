@@ -97,6 +97,17 @@ internal sealed partial class BasesViewModel(
     }
 
     /// <summary>
+    /// Says which bases need repair.
+    /// </summary>
+    /// <returns>What to tell the player, or <see langword="null"/> if none do.</returns>
+    public Toast? DescribeDamage() => Bases?.Where(card => card.CanRepair).ToArray() switch
+    {
+        null or [] => null,
+        [var card] => new(DisplayNames.Format(Strings.BasesNeedRepairOne, card.Name), ToastKind.Error),
+        { Length: var count } => new(DisplayNames.Format(Strings.BasesNeedRepairMany, count), ToastKind.Error),
+    };
+
+    /// <summary>
     /// Imports games, or repairs one, after the jobs that are already waiting. A file that's already in the queue isn't added again.
     /// </summary>
     /// <param name="sources">The paths of the disc images, or of the extracted folders.</param>
