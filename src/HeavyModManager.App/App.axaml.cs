@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using HeavyModManager.App.Behaviors;
+using HeavyModManager.App.Lang;
 using HeavyModManager.App.Onboarding;
 using HeavyModManager.App.Shell;
 using HeavyModManager.Core.Settings;
@@ -31,19 +32,25 @@ internal sealed partial class App : Application
         DataFolderLocator locator = new();
         SettingsFile settings = SettingsFile.CreateDefault();
         string? saved = settings.Load().DataFolder;
-        if (locator.Find(saved) is not null)
-            return CreateMainWindow();
+        if (locator.Find(saved) is { } dataFolder)
+            return CreateMainWindow(dataFolder);
 
         OnboardingWindow onboarding = new();
-        onboarding.DataContext = new OnboardingViewModel(locator, settings, saved, _ =>
+        onboarding.DataContext = new OnboardingViewModel(locator, settings, saved, chosen =>
         {
             // Shown first, because the app exits when its last window closes.
-            desktop.MainWindow = CreateMainWindow();
+            desktop.MainWindow = CreateMainWindow(chosen);
             desktop.MainWindow.Show();
             onboarding.Close();
         });
         return onboarding;
     }
 
-    private static MainWindow CreateMainWindow() => new() { DataContext = new MainViewModel() };
+    private static MainWindow CreateMainWindow(string dataFolder)
+    {
+        MainViewModel viewModel = new(new(dataFolder, Strings.DataFolderReadme), dataFolder);
+        MainWindow window = new() { DataContext = viewModel };
+        window.Opened += async (_, _) => await viewModel.StartAsync();
+        return window;
+    }
 }

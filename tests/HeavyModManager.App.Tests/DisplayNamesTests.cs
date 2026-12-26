@@ -1,4 +1,6 @@
+using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
+using System.Globalization;
 
 namespace HeavyModManager.App.Tests;
 
@@ -28,4 +30,24 @@ public class DisplayNamesTests
     [Fact]
     public void GetName_UnknownPlatform_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => DisplayNames.GetName(Platform.Unknown));
+
+    [Fact]
+    public void GetName_EveryRegion_HasOne() =>
+        Assert.All(Enum.GetValues<Region>(), region => Assert.NotEmpty(DisplayNames.GetName(region)));
+
+    [Fact]
+    public void Explain_EveryReason_IsExplained() =>
+        Assert.All(Enum.GetValues<UnreadableBaseReason>(), reason => Assert.NotEmpty(DisplayNames.Explain(reason)));
+
+    [Theory]
+    [InlineData(0, "0 MB")]
+    [InlineData(1, "1 MB")]
+    [InlineData(1024L * 1024 * 1023, "1,023 MB")]
+    [InlineData(1024L * 1024 * 1536, "1.50 GB")]
+    public void FormatSize_Size_UsesTheLargestUnitThatFits(long bytes, string expected)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+        Assert.Equal(expected, DisplayNames.FormatSize(bytes));
+    }
 }

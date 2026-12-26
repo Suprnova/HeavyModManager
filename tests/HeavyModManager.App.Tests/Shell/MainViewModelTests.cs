@@ -5,13 +5,27 @@ using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Shell;
 using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
+using HeavyModManager.Core.Tests;
+using HeavyModManager.Core.Tests.Discs;
 
 namespace HeavyModManager.App.Tests.Shell;
 
-public class MainViewModelTests
+public sealed class MainViewModelTests : IDisposable
 {
-    private readonly MainViewModel viewModel = new();
+    private readonly TempFolder folder = new();
+    private readonly BaseRepository repository;
+    private readonly MainViewModel viewModel;
+
+    public MainViewModelTests()
+    {
+        string dataFolder = Path.Combine(folder.FullPath, "data");
+        repository = new(dataFolder, "about this folder");
+        viewModel = new(repository, dataFolder);
+    }
+
+    public void Dispose() => folder.Dispose();
 
     private NavItem ItemFor(Type pageType) =>
         viewModel.PrimaryItems.Concat(viewModel.SecondaryItems).Single(item => item.Page.GetType() == pageType);
@@ -49,6 +63,14 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task StartAsync_NoBases_OpensTheBasesPage()
+    {
+        await viewModel.StartAsync();
+
+        Assert.IsType<BasesViewModel>(viewModel.CurrentPage);
+    }
+
+    [Fact]
     public void Navigate_WithAToast_ClosesIt()
     {
         viewModel.ShowToast(new("message", ToastKind.Info));
@@ -57,6 +79,14 @@ public class MainViewModelTests
         viewModel.NavigateCommand.Execute(ItemFor(typeof(LibraryViewModel)));
 
         Assert.False(viewModel.IsToastOpen);
+    }
+
+    [Fact]
+    public async Task StartAsync_WithABase_StaysOnHome()
+    {
+        await StartWithAsync("GQPE78");
+
+        Assert.IsType<HomeViewModel>(viewModel.CurrentPage);
     }
 
     [Theory]
@@ -70,5 +100,13 @@ public class MainViewModelTests
         viewModel.NavigateCommand.Execute(ItemFor(typeof(SettingsViewModel)));
 
         Assert.Contains(propertyName, changed);
+    }
+
+    private async Task StartWithAsync(string discId)
+    {
+        string disc = Path.Combine(folder.FullPath, "game.iso");
+        await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).WriteId(discId).ToArray(), TestContext.Current.CancellationToken);
+        await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
+        await viewModel.StartAsync();
     }
 }

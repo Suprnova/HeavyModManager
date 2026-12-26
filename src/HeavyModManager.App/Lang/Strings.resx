@@ -144,6 +144,105 @@
   <data name="OnboardingSynced" xml:space="preserve">
     <value>OneDrive syncs this folder, so it would upload gigabytes of game files. It's better to choose another one.</value>
   </data>
+  <data name="BasesImportImage" xml:space="preserve">
+    <value>Import ISO</value>
+  </data>
+  <data name="BasesImportFolder" xml:space="preserve">
+    <value>Import extracted folder</value>
+  </data>
+  <data name="BasesImageFileType" xml:space="preserve">
+    <value>GameCube disc images</value>
+  </data>
+  <data name="BasesEmptyTitle" xml:space="preserve">
+    <value>No games yet</value>
+  </data>
+  <data name="BasesEmptyDescription" xml:space="preserve">
+    <value>Import one with the buttons at the top right.</value>
+  </data>
+  <data name="BasesDataFolder" xml:space="preserve">
+    <value>Your games are kept in</value>
+  </data>
+  <data name="BasesLoadFailed" xml:space="preserve">
+    <value>Your games can't be listed. {0}</value>
+  </data>
+  <data name="ImportRunning" xml:space="preserve">
+    <value>Importing</value>
+  </data>
+  <data name="ImportCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>The import was cancelled.</value>
+  </data>
+  <data name="ImportSucceeded" xml:space="preserve">
+    <value>"{0}" was imported.</value>
+  </data>
+  <data name="ImportAlreadyImported" xml:space="preserve">
+    <value>You already have "{0}".</value>
+  </data>
+  <data name="ImportUnsupportedFormat" xml:space="preserve">
+    <value>This isn't a GameCube disc that can be imported. Choose an ISO or GCM image that isn't compressed, or an extracted folder that contains "sys" and "files".</value>
+  </data>
+  <data name="ImportNotAGame" xml:space="preserve">
+    <value>This disc isn't a game that Heavy Mod Manager supports.</value>
+  </data>
+  <data name="ImportDamaged" xml:space="preserve">
+    <value>This disc is damaged or incomplete, so it wasn't imported.</value>
+  </data>
+  <data name="ImportNewerFormat" xml:space="preserve">
+    <value>You already have this game, but a newer version of Heavy Mod Manager imported it. Update the app to use it.</value>
+  </data>
+  <data name="ImportNotEnoughSpace" xml:space="preserve">
+    <value>There isn't enough free space. Free up {0} more, and try again.</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>The import failed. {0}</value>
+  </data>
+  <data name="UnreadableBaseMissing" xml:space="preserve">
+    <value>The app's record of this game is missing. Import the game again to restore it.</value>
+  </data>
+  <data name="UnreadableBaseDamaged" xml:space="preserve">
+    <value>The app's record of this game is damaged. Import the game again to restore it.</value>
+  </data>
+  <data name="UnreadableBaseNewerFormat" xml:space="preserve">
+    <value>A newer version of Heavy Mod Manager imported this game. Update the app to use it.</value>
+  </data>
+  <data name="UnreadableBaseReadFailed" xml:space="preserve">
+    <value>The app's record of this game can't be read. Another program may be using it. Restart the app to try again.</value>
+  </data>
+  <data name="RegionUnknown" xml:space="preserve">
+    <value>Unknown region</value>
+  </data>
+  <data name="RegionUsa" xml:space="preserve">
+    <value>USA</value>
+  </data>
+  <data name="RegionEurope" xml:space="preserve">
+    <value>Europe</value>
+  </data>
+  <data name="RegionFrance" xml:space="preserve">
+    <value>France</value>
+  </data>
+  <data name="RegionGermany" xml:space="preserve">
+    <value>Germany</value>
+  </data>
+  <data name="RegionItaly" xml:space="preserve">
+    <value>Italy</value>
+  </data>
+  <data name="RegionJapan" xml:space="preserve">
+    <value>Japan</value>
+  </data>
+  <data name="RegionNetherlands" xml:space="preserve">
+    <value>Netherlands</value>
+  </data>
+  <data name="RegionSpain" xml:space="preserve">
+    <value>Spain</value>
+  </data>
+  <data name="SizeGigabytes" xml:space="preserve">
+    <value>{0:N2} GB</value>
+  </data>
+  <data name="SizeMegabytes" xml:space="preserve">
+    <value>{0:N0} MB</value>
+  </data>
   <data name="DataFolderReadme" xml:space="preserve">
     <value>This folder holds the games and mods that Heavy Mod Manager has imported.
 
@@ -156,6 +255,18 @@ Copy a file somewhere else, and edit the copy.
 Everything else belongs to the app. Deleting it can mean importing your games again.
 </value>
     <comment>README.txt in the data folder. "bases/" and "recovered/" are real folder names, so they stay the same in every language.</comment>
+  </data>
+  <data name="BasesDetails" xml:space="preserve">
+    <value>{0} ({1}) · {2}</value>
+  </data>
+  <data name="BasesDetailsWithGame" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="BasesFileName" xml:space="preserve">
+    <value>Imported from {0}</value>
+  </data>
+  <data name="ImportRepaired" xml:space="preserve">
+    <value>"{0}" was repaired.</value>
   </data>
   <data name="DialogCancel" xml:space="preserve">
     <value>Cancel</value>

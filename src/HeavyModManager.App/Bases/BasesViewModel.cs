@@ -1,5 +1,112 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HeavyModManager.App.Lang;
+using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Games;
 
 namespace HeavyModManager.App.Bases;
 
-internal sealed class BasesViewModel : ObservableObject;
+/// <summary>
+/// Lists the imported games, and imports more.
+/// </summary>
+internal sealed partial class BasesViewModel(BaseRepository repository, string dataFolder, Action<Toast?> showToast) : ObservableObject
+{
+    public string DataFolder { get; } = dataFolder;
+
+    /// <summary>
+    /// The bases, and after them the ones that can't be read, or <see langword="null"/> until the data folder has been read.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    public partial IReadOnlyList<BaseCard>? Bases { get; private set; }
+
+    /// <summary>
+    /// Whether the data folder was read and has no bases.
+    /// </summary>
+    public bool IsEmpty => Bases is [];
+
+    /// <summary>
+    /// Why the bases can't be listed, or <see langword="null"/> if they can.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? LoadError { get; private set; }
+
+    /// <summary>
+    /// The import that's running, or <see langword="null"/> if there is none.
+    /// </summary>
+    [ObservableProperty]
+    public partial ImportViewModel? Import { get; private set; }
+
+    public async Task LoadAsync()
+    {
+        try
+        {
+            Bases = await Task.Run<IReadOnlyList<BaseCard>>(() =>
+            {
+                BaseCatalog catalog = repository.Load();
+                return
+                [
+                    .. catalog.Bases.Select(found => new BaseCard(found)),
+                    .. catalog.Unreadable.Select(found => new BaseCard(found)),
+                ];
+            });
+            LoadError = null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LoadError = DisplayNames.Format(Strings.BasesLoadFailed, exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Imports a game, unless another import is running.
+    /// </summary>
+    /// <param name="source">The path of the disc image, or of the extracted folder.</param>
+    public async Task ImportAsync(string source)
+    {
+        if (Import is not null)
+            return;
+
+        showToast(null);
+        using ImportViewModel import = Import = new(source);
+        Toast outcome = await RunAsync(import);
+        Import = null;
+        showToast(outcome);
+    }
+
+    [RelayCommand]
+    private void CancelImport() => Import?.Cancel();
+
+    private async Task<Toast> RunAsync(ImportViewModel import)
+    {
+        try
+        {
+            ImportResult result = await import.RunAsync(repository);
+            await LoadAsync();
+            return Describe(result);
+        }
+        catch (OperationCanceledException)
+        {
+            return new(Strings.ImportCancelled, ToastKind.Info);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new(DisplayNames.Format(Strings.ImportFailed, exception.Message), ToastKind.Error);
+        }
+    }
+
+    private static Toast Describe(ImportResult result) => result switch
+    {
+        Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, GetName(imported.Base)), ToastKind.Success),
+        Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, GetName(repaired.Base)), ToastKind.Success),
+        AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, GetName(existing.Base)), ToastKind.Info),
+        UnsupportedFormat => new(Strings.ImportUnsupportedFormat, ToastKind.Error),
+        NotAGame => new(Strings.ImportNotAGame, ToastKind.Error),
+        Damaged => new(Strings.ImportDamaged, ToastKind.Error),
+        NewerFormat => new(Strings.ImportNewerFormat, ToastKind.Error),
+        NotEnoughSpace space => new(DisplayNames.Format(Strings.ImportNotEnoughSpace, DisplayNames.FormatSize(space.MissingBytes)), ToastKind.Error),
+    };
+
+    private static string GetName(Base value) => value.Name ?? DisplayNames.GetName(value.Disc.Game);
+}

@@ -1,0 +1,47 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using HeavyModManager.Core.Bases;
+
+namespace HeavyModManager.App.Bases;
+
+/// <summary>
+/// The import of one disc image or extracted folder.
+/// </summary>
+/// <param name="source">The path of the image or folder.</param>
+internal sealed partial class ImportViewModel(string source) : ObservableObject, IDisposable
+{
+    private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
+
+    private readonly CancellationTokenSource cancellation = new();
+
+    public string Name { get; } = Path.GetFileName(Path.TrimEndingDirectorySeparator(source));
+
+    /// <summary>
+    /// How much is done, from 0 to 1, or <see langword="null"/> while it waits to start.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWaiting))]
+    public partial double? Progress { get; private set; }
+
+    /// <summary>
+    /// Whether it has been going long enough to show. A file that's refused at once would only make the page flicker.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsShown { get; private set; }
+
+    public bool IsWaiting => Progress is null;
+
+    /// <inheritdoc cref="BaseRepository.ImportAsync"/>
+    /// <exception cref="OperationCanceledException"><see cref="Cancel"/> was called.</exception>
+    public async Task<ImportResult> RunAsync(BaseRepository repository)
+    {
+        Progress<FileProgress> progress = new(value => Progress = value.TotalBytes is 0 ? 1 : (double)value.CompletedBytes / value.TotalBytes);
+        Task<ImportResult> import = repository.ImportAsync(source, progress, cancellation.Token);
+        await Task.WhenAny(import, Task.Delay(showDelay, CancellationToken.None));
+        IsShown = !import.IsCompleted;
+        return await import;
+    }
+
+    public void Cancel() => cancellation.Cancel();
+
+    public void Dispose() => cancellation.Dispose();
+}

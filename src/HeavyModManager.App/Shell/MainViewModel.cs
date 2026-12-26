@@ -9,20 +9,27 @@ using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
 using System.Diagnostics.CodeAnalysis;
 
 namespace HeavyModManager.App.Shell;
 
 internal sealed partial class MainViewModel : ObservableObject
 {
+    private readonly BaseRepository repository;
     private readonly AboutViewModel about;
+    private readonly BasesViewModel bases;
+    private readonly NavItem basesItem;
 
-    public MainViewModel()
+    public MainViewModel(BaseRepository repository, string dataFolder)
     {
+        this.repository = repository;
+        bases = new(repository, dataFolder, ShowToast);
+        basesItem = new(Strings.NavBases, bases);
         about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());
         PrimaryItems = [Home, new(Strings.NavLibrary, new LibraryViewModel()), new(Strings.NavCreator, new CreatorViewModel())];
-        SecondaryItems = [new(Strings.NavBases, new BasesViewModel()), new(Strings.NavSettings, new SettingsViewModel(ShowAbout))];
+        SecondaryItems = [basesItem, new(Strings.NavSettings, new SettingsViewModel(ShowAbout))];
         Navigate(Home);
     }
 
@@ -54,6 +61,25 @@ internal sealed partial class MainViewModel : ObservableObject
     /// Whether the top bar shows the search box.
     /// </summary>
     public bool HasSearch => CurrentPage is HomeViewModel;
+
+    /// <summary>
+    /// Loads the bases, then cleans up the data folder. Nothing else can be done without a base, so the page for importing one opens if there are none.
+    /// </summary>
+    public async Task StartAsync()
+    {
+        await bases.LoadAsync();
+        if (bases.IsEmpty)
+            Navigate(basesItem);
+
+        try
+        {
+            await repository.CleanUpAsync();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Leftovers only take up space, and the next start tries again.
+        }
+    }
 
     [RelayCommand]
     [MemberNotNull(nameof(SelectedItem), nameof(CurrentPage))]
