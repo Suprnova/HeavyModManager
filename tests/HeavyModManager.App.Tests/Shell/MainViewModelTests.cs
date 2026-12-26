@@ -102,6 +102,42 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Contains(propertyName, changed);
     }
 
+    [Fact]
+    public async Task StartAsync_WithABaseOfAnotherGame_SelectsItAndMarksTheRest()
+    {
+        await StartWithAsync("GGVE78");
+
+        Assert.Equal(Game.Movie, viewModel.GamePicker.SelectedGame.Value);
+        Assert.Equal([Game.Movie], viewModel.GamePicker.Games.Where(choice => !choice.IsMissing).Select(choice => choice.Value));
+        Assert.Equal([Platform.GameCube], viewModel.GamePicker.Platforms.Where(choice => !choice.IsMissing).Select(choice => choice.Value));
+    }
+
+    [Fact]
+    public async Task SelectedGame_WithoutABase_OffersToImportItInstead()
+    {
+        await StartWithAsync("GQPE78");
+
+        viewModel.GamePicker.SelectedGame = viewModel.GamePicker.Games.Single(choice => choice.Value is Game.Movie);
+
+        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame.Value);
+        Assert.IsType<HomeViewModel>(viewModel.CurrentPage);
+        Assert.Contains("The SpongeBob SquarePants Movie", viewModel.Dialog!.Title, StringComparison.Ordinal);
+        viewModel.ConfirmDialogCommand.Execute(null);
+        Assert.Null(viewModel.Dialog);
+        Assert.IsType<BasesViewModel>(viewModel.CurrentPage);
+    }
+
+    [Fact]
+    public async Task SelectedPlatform_ThatCannotBeImported_OnlySaysSo()
+    {
+        await StartWithAsync("GQPE78");
+
+        viewModel.GamePicker.SelectedPlatform = viewModel.GamePicker.Platforms.Single(choice => choice.Value is Platform.Xbox);
+
+        Assert.Equal(Platform.GameCube, viewModel.GamePicker.SelectedPlatform.Value);
+        Assert.Null(viewModel.Dialog!.ConfirmLabel);
+    }
+
     private async Task StartWithAsync(string discId)
     {
         string disc = Path.Combine(folder.FullPath, "game.iso");

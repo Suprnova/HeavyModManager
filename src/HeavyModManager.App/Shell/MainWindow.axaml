@@ -85,7 +85,7 @@
         </ItemsPanelTemplate>
 
         <DataTemplate x:Key="ChoiceTemplate" x:DataType="shell:Choice">
-            <TextBlock Text="{Binding Name}" />
+            <TextBlock Classes.missing="{Binding IsMissing}" Text="{Binding Name}" />
         </DataTemplate>
 
         <ItemsPanelTemplate x:Key="OverlayPanel">
@@ -135,6 +135,9 @@
             <Setter Property="CornerRadius" Value="13" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.missing">
+            <Setter Property="Opacity" Value="0.5" />
         </Style>
         <Style Selector="TextBox.pill">
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -205,11 +208,13 @@
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarGame}"
                                       ItemsSource="{Binding GamePicker.Games}"
                                       SelectedItem="{Binding GamePicker.SelectedGame}"
+                                      SelectionChanged="ShowAcceptedChoice"
                                       ItemTemplate="{StaticResource ChoiceTemplate}" />
                             <ComboBox Classes="pill"
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarPlatform}"
                                       ItemsSource="{Binding GamePicker.Platforms}"
                                       SelectedItem="{Binding GamePicker.SelectedPlatform}"
+                                      SelectionChanged="ShowAcceptedChoice"
                                       ItemTemplate="{StaticResource ChoiceTemplate}" />
                         </StackPanel>
                     </StackPanel>

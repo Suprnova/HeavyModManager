@@ -26,6 +26,12 @@ internal sealed partial class MainViewModel : ObservableObject
         this.repository = repository;
         bases = new(repository, dataFolder, ShowToast, ShowDialog);
         basesItem = new(Strings.NavBases, bases);
+        GamePicker = new(ShowDialog, () => Navigate(basesItem));
+        bases.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(BasesViewModel.Owned))
+                GamePicker.Update(bases.Owned);
+        };
         about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());
         PrimaryItems = [Home, new(Strings.NavLibrary, new LibraryViewModel()), new(Strings.NavCreator, new CreatorViewModel())];
@@ -39,7 +45,7 @@ internal sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<NavItem> SecondaryItems { get; }
 
-    public GamePickerViewModel GamePicker { get; } = new();
+    public GamePickerViewModel GamePicker { get; }
 
     [ObservableProperty]
     public partial NavItem SelectedItem { get; private set; }

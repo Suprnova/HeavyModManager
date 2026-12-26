@@ -112,6 +112,7 @@ public sealed class BasesViewModelTests : IDisposable
         BaseCard card = Assert.Single(bases.Bases!);
         Assert.Equal(Strings.UnreadableBaseMissing, card.Problem);
         Assert.True(card.CanRepair);
+        Assert.Empty(bases.Owned!);
         Assert.False(bases.IsEmpty);
     }
 

@@ -29,6 +29,12 @@ internal sealed partial class BasesViewModel(
     public bool IsEmpty => Bases is [];
 
     /// <summary>
+    /// The games there are bases for, and their platforms, or <see langword="null"/> until the data folder has been read.
+    /// </summary>
+    [ObservableProperty]
+    public partial IReadOnlySet<(Game Game, Platform Platform)>? Owned { get; private set; }
+
+    /// <summary>
     /// Why the bases can't be listed, or <see langword="null"/> if they can.
     /// </summary>
     [ObservableProperty]
@@ -44,14 +50,15 @@ internal sealed partial class BasesViewModel(
     {
         try
         {
-            Bases = await Task.Run<IReadOnlyList<BaseCard>>(() =>
+            (Bases, Owned) = await Task.Run(() =>
             {
                 BaseCatalog catalog = repository.Load();
-                return
+                BaseCard[] cards =
                 [
                     .. catalog.Bases.Select(found => new BaseCard(found, repository.IsComplete(found))),
                     .. catalog.Unreadable.Select(found => new BaseCard(found)),
                 ];
+                return (cards, catalog.Bases.Select(found => (found.Disc.Game, found.Disc.Platform)).ToHashSet());
             });
             LoadError = null;
         }

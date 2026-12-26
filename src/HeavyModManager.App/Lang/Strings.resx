@@ -298,6 +298,21 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="ImportSpeed" xml:space="preserve">
     <value>{0}/s</value>
   </data>
+  <data name="MissingGameTitle" xml:space="preserve">
+    <value>Import {0}?</value>
+  </data>
+  <data name="MissingGameDescription" xml:space="preserve">
+    <value>You don't have this game for {0} yet. To use it, import an ISO or an extracted folder of it on the Bases page.</value>
+  </data>
+  <data name="MissingGameConfirm" xml:space="preserve">
+    <value>Go to Bases</value>
+  </data>
+  <data name="UnsupportedPlatformTitle" xml:space="preserve">
+    <value>{0} isn't supported yet</value>
+  </data>
+  <data name="UnsupportedPlatformDescription" xml:space="preserve">
+    <value>Only GameCube games can be imported for now.</value>
+  </data>
   <data name="DialogCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
