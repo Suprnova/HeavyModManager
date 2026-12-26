@@ -9,9 +9,13 @@ public closed record ImportResult;
 /// <param name="Base">The new base.</param>
 public sealed record Imported(Base Base) : ImportResult;
 
-/// <summary>A base with exactly the same files exists. Any of its files that were missing from the store have been restored.</summary>
+/// <summary>A base with exactly the same files exists, and nothing was missing from it.</summary>
 /// <param name="Base">The existing base.</param>
 public sealed record AlreadyImported(Base Base) : ImportResult;
+
+/// <summary>A base with exactly the same files exists. It had lost files or its record, which have been restored.</summary>
+/// <param name="Base">The repaired base.</param>
+public sealed record Repaired(Base Base) : ImportResult;
 
 /// <summary>The file or folder isn't in a format that can be imported.</summary>
 public sealed record UnsupportedFormat : ImportResult;

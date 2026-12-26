@@ -74,6 +74,11 @@ public sealed class ObjectStore(string dataFolder)
     public bool Contains(ContentHash hash) => File.Exists(GetPath(hash));
 
     /// <summary>
+    /// Checks whether a file exists and has a certain size.
+    /// </summary>
+    internal static bool HasSize(string path, long size) => new FileInfo(path) is { Exists: true } file && file.Length == size;
+
+    /// <summary>
     /// Opens an object for reading.
     /// </summary>
     /// <param name="hash">The hash that names the object.</param>

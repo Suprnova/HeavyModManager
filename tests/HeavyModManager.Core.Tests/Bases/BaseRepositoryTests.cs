@@ -100,15 +100,29 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task ImportAsync_MissingObject_IsRestored()
+    public async Task ImportAsync_MissingObject_RepairsTheBase()
     {
         Base imported = await ImportNewAsync(image);
-        string missing = store.GetPath(imported.Manifest.Entries["files/boot.HIP"].Hash);
-        File.Delete(missing);
+        File.Delete(BootObject(imported));
+        Assert.True(repository.IsComplete(imported));
+        File.Delete(BootPath(imported));
+        Assert.False(repository.IsComplete(imported));
 
-        Assert.IsType<AlreadyImported>(await ImportAsync(image));
+        Assert.Equal(imported.Id, Assert.IsType<Repaired>(await ImportAsync(image)).Base.Id);
 
-        Assert.True(File.Exists(missing));
+        Assert.True(repository.IsComplete(imported));
+        Assert.True(File.Exists(BootObject(imported)));
+    }
+
+    [Fact]
+    public async Task IsComplete_TruncatedObject_IsFalse()
+    {
+        Base imported = await ImportNewAsync(image);
+        File.Delete(BootPath(imported));
+        File.Delete(BootObject(imported));
+        await File.WriteAllBytesAsync(BootObject(imported), [1], TestContext.Current.CancellationToken);
+
+        Assert.False(repository.IsComplete(imported));
     }
 
     [Theory]
@@ -121,7 +135,7 @@ public sealed class BaseRepositoryTests : IDisposable
         string record = await ReadRecordAsync(imported);
         await File.WriteAllTextAsync(RecordPath(imported), contents, TestContext.Current.CancellationToken);
 
-        Assert.IsType<Imported>(await ImportAsync(image));
+        Assert.IsType<Repaired>(await ImportAsync(image));
 
         Assert.Equal(record, await ReadRecordAsync(imported));
     }
@@ -537,7 +551,7 @@ public sealed class BaseRepositoryTests : IDisposable
         await AssertCheckedAsync(imported, isThorough: false, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "boot.HIP")], lost: ["files/boot.HIP"]);
         Assert.False(File.Exists(BootPath(imported)));
 
-        Assert.IsType<AlreadyImported>(await ImportAsync(image));
+        Assert.IsType<Repaired>(await ImportAsync(image));
         await AssertCheckedAsync(imported, isThorough: true, recovered: [], lost: []);
     }
 

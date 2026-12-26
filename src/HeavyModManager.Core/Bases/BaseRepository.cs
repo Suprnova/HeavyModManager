@@ -97,6 +97,25 @@ public sealed class BaseRepository
     }
 
     /// <summary>
+    /// Checks whether every file of a base is there, or can be restored from the base's folder. This changes nothing and doesn't wait for other changes to the data folder.
+    /// </summary>
+    /// <remarks>
+    /// It only looks at sizes. <see cref="VerifyAsync"/> finds files whose contents are wrong, and deletes them, so they're missing from then on.
+    /// </remarks>
+    /// <param name="value">The base.</param>
+    /// <returns><see langword="false"/> if the base's disc has to be imported again; otherwise, <see langword="true"/>.</returns>
+    public bool IsComplete(Base value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Manifest.Entries
+            .GroupBy(file => file.Value, file => file.Key)
+            .All(paths => paths
+                .Select(name => Path.Combine(basesFolder, value.Id, name))
+                .Prepend(store.GetPath(paths.Key.Hash))
+                .Any(file => ObjectStore.HasSize(file, paths.Key.Size)));
+    }
+
+    /// <summary>
     /// Deletes a base and the stored files that nothing else needs, waiting for any other change to the data folder to finish first.
     /// </summary>
     /// <remarks>
@@ -255,6 +274,10 @@ public sealed class BaseRepository
         if (missing > 0)
             return new NotEnoughSpace(missing);
 
+        // Storing the files repairs a base, so what was wrong has to be known first.
+        BaseCatalog catalog = Load();
+        HashSet<string> damaged = [.. catalog.Unreadable.Select(found => found.Id), .. catalog.Bases.Where(found => found.Disc == disc.Id && !IsComplete(found)).Select(found => found.Id)];
+
         string? name = await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false);
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
         Base imported = Base.Create(name, disc.Id, manifest, fileName);
@@ -269,13 +292,13 @@ public sealed class BaseRepository
                 throw new InvalidDataException($"The disc has the same ID as another base, \"{imported.Id}\".");
 
             await CreateFolderAsync(existing).ConfigureAwait(false);
-            return new AlreadyImported(existing);
+            return damaged.Contains(existing.Id) ? new Repaired(existing) : new AlreadyImported(existing);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         records.Write(imported);
         await CreateFolderAsync(imported).ConfigureAwait(false);
-        return new Imported(imported);
+        return damaged.Contains(imported.Id) ? new Repaired(imported) : new Imported(imported);
     }
 
     private static async Task<string?> ReadTitleAsync(IDisc disc, CancellationToken cancellationToken)
