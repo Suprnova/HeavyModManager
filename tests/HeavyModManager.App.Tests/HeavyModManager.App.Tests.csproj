@@ -21,4 +21,9 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- opt out of build telemetry -->
+    <PackageReference Include="Avalonia.BuildServices" ExcludeAssets="all" />
+  </ItemGroup>
 </Project>
