@@ -44,7 +44,7 @@ internal sealed partial class BasesViewModel(
     /// <summary>
     /// Whether to say that there are no games, which an import is about to change.
     /// </summary>
-    public bool IsEmptyCardShown => IsEmpty && !IsImporting;
+    public bool IsEmptyCardShown => IsEmpty && !IsBusy;
 
     /// <summary>
     /// The games there are bases for, and their platforms, or <see langword="null"/> until the data folder has been read.
@@ -59,16 +59,16 @@ internal sealed partial class BasesViewModel(
     public partial string? LoadError { get; private set; }
 
     /// <summary>
-    /// The imports that are running, waiting or failed, in the order they were added. They run one at a time.
+    /// The jobs that are running, waiting or failed, in the order they were added. They run one at a time.
     /// </summary>
-    public ObservableCollection<ImportViewModel> Imports { get; } = [];
+    public ObservableCollection<JobViewModel> Jobs { get; } = [];
 
     /// <summary>
-    /// Whether imports are running, except for one that has only just started.
+    /// Whether jobs are running, except for one that has only just started.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmptyCardShown))]
-    public partial bool IsImporting { get; private set; }
+    public partial bool IsBusy { get; private set; }
 
     public async Task LoadAsync()
     {
@@ -95,71 +95,75 @@ internal sealed partial class BasesViewModel(
     }
 
     /// <summary>
-    /// Imports games after the ones that are already waiting. A file that's already in the queue isn't added again.
+    /// Imports games after the jobs that are already waiting. A file that's already in the queue isn't added again.
     /// </summary>
     /// <param name="sources">The paths of the disc images, or of the extracted folders.</param>
     /// <param name="repairs">The base the player wants to repair with them, if any.</param>
-    /// <returns>A task that completes when every import is done.</returns>
+    /// <returns>A task that completes when every job is done.</returns>
     public Task ImportAsync(IEnumerable<string> sources, BaseCard? repairs = null)
     {
         showToast(null);
         foreach (string source in sources)
-            Enqueue(source, repairs);
+            Enqueue(new ImportViewModel(source, repairs));
 
-        return queue.IsCompleted ? queue = RunQueueAsync() : queue;
+        return StartQueueAsync();
     }
 
-    private void Enqueue(string source, BaseCard? repairs)
+    private void Enqueue(JobViewModel job)
     {
-        if (Imports.FirstOrDefault(other => other.IsFrom(source)) is { } same)
+        if (Jobs.FirstOrDefault(job.IsSame) is { } same)
         {
             if (same.Error is null)
             {
-                showToast(new(DisplayNames.Format(Strings.ImportAlreadyQueued, same.Name), ToastKind.Info));
+                showToast(new(DisplayNames.Format(same.Text.AlreadyQueued, same.Name), ToastKind.Info));
+                job.Dispose();
                 return;
             }
 
-            Imports.Remove(same);
+            Jobs.Remove(same);
         }
 
-        Imports.Add(new(source, repairs) { IsShown = Imports.Count > 0 });
+        job.IsShown = Jobs.Count > 0;
+        Jobs.Add(job);
     }
 
     /// <summary>
-    /// Stops an import, or takes it off the page if it isn't running.
+    /// Stops a job, or takes it off the page if it isn't running.
     /// </summary>
     [RelayCommand]
-    private void CloseImport(ImportViewModel import)
+    private void CloseJob(JobViewModel job)
     {
-        if (import.IsRunning)
+        if (job.IsRunning)
         {
-            import.Cancel();
+            job.Cancel();
             return;
         }
 
-        Imports.Remove(import);
-        import.Dispose();
+        Jobs.Remove(job);
+        job.Dispose();
     }
+
+    private Task StartQueueAsync() => queue.IsCompleted ? queue = RunQueueAsync() : queue;
 
     private async Task RunQueueAsync()
     {
         bool isBatch = false;
         try
         {
-            while (Imports.FirstOrDefault(import => import.Error is null) is { } next)
+            while (Jobs.FirstOrDefault(job => job.Error is null) is { } next)
             {
                 Toast outcome = await RunAsync(next);
-                isBatch |= Imports.Count > 1;
+                isBatch |= Jobs.Count > 1;
 
                 // The player may have left a batch to itself, so what went wrong stays on the page.
                 if (outcome.IsError && isBatch)
                 {
                     next.Fail(outcome.Text);
-                    outcome = new(DisplayNames.Format(Strings.ImportNotDoneFile, next.Name), ToastKind.Error);
+                    outcome = new(DisplayNames.Format(next.Text.FailedToast, next.Name), ToastKind.Error);
                 }
                 else
                 {
-                    Imports.Remove(next);
+                    Jobs.Remove(next);
                 }
 
                 next.Dispose();
@@ -168,30 +172,30 @@ internal sealed partial class BasesViewModel(
         }
         finally
         {
-            IsImporting = false;
+            IsBusy = false;
         }
     }
 
-    private async Task<Toast> RunAsync(ImportViewModel import)
+    private async Task<Toast> RunAsync(JobViewModel job)
     {
         try
         {
-            Task<ImportResult> running = import.RunAsync(repository);
+            Task<Toast> running = job.RunAsync(repository);
             await Task.WhenAny(running, Task.Delay(showDelay, CancellationToken.None));
             if (!running.IsCompleted)
-                import.IsShown = IsImporting = true;
+                job.IsShown = IsBusy = true;
 
-            ImportResult result = await running;
+            Toast outcome = await running;
             await LoadAsync();
-            return Describe(result, import.Repairs);
+            return outcome;
         }
         catch (OperationCanceledException)
         {
-            return new(Strings.ImportCancelled, ToastKind.Info);
+            return new(job.Text.Cancelled, ToastKind.Info);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new(DisplayNames.Format(Strings.ImportFailed, exception.Message), ToastKind.Error);
+            return new(DisplayNames.Format(job.Text.Exception, exception.Message), ToastKind.Error);
         }
     }
 
@@ -258,17 +262,4 @@ internal sealed partial class BasesViewModel(
         await LoadAsync();
         showToast(toast);
     }
-
-    private static Toast Describe(ImportResult result, BaseCard? repairs) => result switch
-    {
-        Imported imported when repairs is not null && repairs.Id != imported.Base.Id => new(DisplayNames.Format(Strings.ImportNotTheRepair, repairs.Name), ToastKind.Info),
-        Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, imported.Base.Name), ToastKind.Success),
-        Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, repaired.Base.Name), ToastKind.Success),
-        AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, existing.Base.Name), ToastKind.Info),
-        UnsupportedFormat => new(Strings.ImportUnsupportedFormat, ToastKind.Error),
-        NotAGame => new(Strings.ImportNotAGame, ToastKind.Error),
-        Damaged => new(Strings.ImportDamaged, ToastKind.Error),
-        NewerFormat => new(Strings.ImportNewerFormat, ToastKind.Error),
-        NotEnoughSpace space => new(DisplayNames.Format(Strings.ImportNotEnoughSpace, DisplayNames.FormatSize(space.MissingBytes)), ToastKind.Error),
-    };
 }

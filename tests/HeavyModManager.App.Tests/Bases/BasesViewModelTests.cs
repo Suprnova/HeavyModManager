@@ -64,8 +64,8 @@ public sealed class BasesViewModelTests : IDisposable
     public async Task Import_FileThatIsNotADisc_ExplainsWhatIsSupported()
     {
         bool shown = false;
-        bases.Imports.CollectionChanged += (_, _) => shown |= bases.Imports.Any(import => import.IsShown);
-        bases.PropertyChanged += (_, _) => shown |= bases.IsImporting;
+        bases.Jobs.CollectionChanged += (_, _) => shown |= bases.Jobs.Any(job => job.IsShown);
+        bases.PropertyChanged += (_, _) => shown |= bases.IsBusy;
 
         await ImportAsync("notes.iso", [1, 2, 3]);
 
@@ -93,14 +93,14 @@ public sealed class BasesViewModelTests : IDisposable
             string path = Path.Combine(folder.FullPath, "game.iso");
             await File.WriteAllBytesAsync(path, Image, TestContext.Current.CancellationToken);
             import = bases.ImportAsync([path]);
-            await WaitForAsync(() => bases.IsImporting);
+            await WaitForAsync(() => bases.IsBusy);
 
-            bases.CloseImportCommand.Execute(bases.Imports[0]);
+            bases.CloseJobCommand.Execute(bases.Jobs[0]);
             await import;
         }
 
-        Assert.Empty(bases.Imports);
-        Assert.False(bases.IsImporting);
+        Assert.Empty(bases.Jobs);
+        Assert.False(bases.IsBusy);
         await bases.LoadAsync();
         Assert.Equal(Strings.ImportCancelled, toast!.Text);
         Assert.True(bases.IsEmpty);
@@ -117,11 +117,11 @@ public sealed class BasesViewModelTests : IDisposable
         using (await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken))
         {
             import = bases.ImportAsync([await WriteAsync("game.iso", Image)]);
-            await WaitForAsync(() => bases.IsImporting);
+            await WaitForAsync(() => bases.IsBusy);
             Assert.False(bases.IsEmptyCardShown);
             Assert.Contains(nameof(BasesViewModel.IsEmptyCardShown), changed);
 
-            bases.CloseImportCommand.Execute(bases.Imports[0]);
+            bases.CloseJobCommand.Execute(bases.Jobs[0]);
             await import;
         }
 
@@ -169,12 +169,12 @@ public sealed class BasesViewModelTests : IDisposable
         await bases.ImportAsync(sources);
 
         Assert.Equal(2, bases.Bases!.Count);
-        ImportViewModel failed = Assert.Single(bases.Imports);
+        JobViewModel failed = Assert.Single(bases.Jobs);
         Assert.Equal(("notes.iso", Strings.ImportUnsupportedFormat, true), (failed.Name, failed.Error, failed.IsShown));
-        Assert.False(bases.IsImporting);
+        Assert.False(bases.IsBusy);
 
-        bases.CloseImportCommand.Execute(failed);
-        Assert.Empty(bases.Imports);
+        bases.CloseJobCommand.Execute(failed);
+        Assert.Empty(bases.Jobs);
     }
 
     [AvaloniaFact]
@@ -186,18 +186,18 @@ public sealed class BasesViewModelTests : IDisposable
         {
             imports = bases.ImportAsync([first]);
             _ = bases.ImportAsync([second]);
-            Assert.Equal([true, false], bases.Imports.Select(import => import.IsRunning));
+            Assert.Equal([true, false], bases.Jobs.Select(job => job.IsRunning));
 
             _ = bases.ImportAsync([Path.Combine(folder.FullPath, ".", "first.iso")]);
-            Assert.Equal(2, bases.Imports.Count);
+            Assert.Equal(2, bases.Jobs.Count);
             Assert.Contains("already being imported", toast!.Text, StringComparison.Ordinal);
 
-            bases.CloseImportCommand.Execute(bases.Imports[1]);
+            bases.CloseJobCommand.Execute(bases.Jobs[1]);
         }
 
         await imports;
         Assert.Contains("first.iso", Assert.Single(bases.Bases!).Source, StringComparison.Ordinal);
-        Assert.Empty(bases.Imports);
+        Assert.Empty(bases.Jobs);
     }
 
     [AvaloniaFact]
@@ -205,11 +205,11 @@ public sealed class BasesViewModelTests : IDisposable
     {
         string source = await WriteAsync("game.iso", [1, 2, 3]);
         await bases.ImportAsync([source, await WriteAsync("other.iso", OtherImage)]);
-        Assert.Single(bases.Imports);
+        Assert.Single(bases.Jobs);
 
         await ImportAsync("game.iso", Image);
 
-        Assert.Empty(bases.Imports);
+        Assert.Empty(bases.Jobs);
         Assert.Equal(2, bases.Bases!.Count);
     }
 

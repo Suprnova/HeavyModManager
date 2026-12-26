@@ -177,7 +177,7 @@
   <data name="ImportRunning" xml:space="preserve">
     <value>Importing</value>
   </data>
-  <data name="ImportCancel" xml:space="preserve">
+  <data name="JobCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
   <data name="ImportCancelled" xml:space="preserve">
@@ -331,7 +331,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="ImportNotTheRepair" xml:space="preserve">
     <value>This is a different copy, so it was imported separately. "{0}" still needs repair.</value>
   </data>
-  <data name="ImportSpeed" xml:space="preserve">
+  <data name="JobSpeed" xml:space="preserve">
     <value>{0}/s</value>
   </data>
   <data name="MissingGameTitle" xml:space="preserve">
@@ -358,7 +358,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="DialogCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
-  <data name="ImportWaiting" xml:space="preserve">
+  <data name="JobWaiting" xml:space="preserve">
     <value>Waiting</value>
   </data>
   <data name="ImportNotDone" xml:space="preserve">
@@ -367,7 +367,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="ImportNotDoneFile" xml:space="preserve">
     <value>"{0}" wasn't imported.</value>
   </data>
-  <data name="ImportDismiss" xml:space="preserve">
+  <data name="JobDismiss" xml:space="preserve">
     <value>Dismiss</value>
   </data>
   <data name="ImportAlreadyQueued" xml:space="preserve">

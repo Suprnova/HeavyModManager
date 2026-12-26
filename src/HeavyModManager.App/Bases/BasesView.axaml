@@ -35,17 +35,17 @@
 
         <ScrollViewer>
             <StackPanel Margin="28" MaxWidth="840" Spacing="16">
-                <ItemsControl Classes="imports"
-                              ItemsSource="{Binding Imports}"
+                <ItemsControl Classes="jobs"
+                              ItemsSource="{Binding Jobs}"
                               ItemsPanel="{StaticResource CardsPanel}"
-                              IsVisible="{Binding !!Imports.Count}">
+                              IsVisible="{Binding !!Jobs.Count}">
                     <ItemsControl.Styles>
-                        <Style Selector="ItemsControl.imports > ContentPresenter" x:DataType="bases:ImportViewModel">
+                        <Style Selector="ItemsControl.jobs > ContentPresenter" x:DataType="bases:JobViewModel">
                             <Setter Property="IsVisible" Value="{Binding IsShown}" />
                         </Style>
                     </ItemsControl.Styles>
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="bases:ImportViewModel">
+                        <DataTemplate x:DataType="bases:JobViewModel">
                             <Border Classes="card" Padding="24">
                                 <StackPanel Spacing="16">
                                     <DockPanel>
@@ -54,7 +54,7 @@
                                                 VerticalAlignment="Center"
                                                 Theme="{StaticResource TonalButton}"
                                                 Content="{Binding CloseLabel}"
-                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).CloseImportCommand}"
+                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).CloseJobCommand}"
                                                 CommandParameter="{Binding}" />
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Classes="caption muted" Text="{Binding Status}" />
@@ -75,7 +75,7 @@
                                                    Text="{Binding Speed}" />
                                         <ProgressBar Maximum="1"
                                                      VerticalAlignment="Center"
-                                                     AutomationProperties.Name="{x:Static lang:Strings.ImportRunning}"
+                                                     AutomationProperties.Name="{Binding Status}"
                                                      IsIndeterminate="{Binding IsIndeterminate}"
                                                      Value="{Binding Progress, TargetNullValue=0}" />
                                     </DockPanel>
@@ -117,13 +117,13 @@
                                                 IsVisible="{Binding CanRepair}"
                                                 Click="Repair" />
                                         <Button Theme="{StaticResource TonalButton}"
-                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsImporting}"
+                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsBusy}"
                                                 IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                 Content="{x:Static lang:Strings.BasesRename}"
                                                 Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RenameCommand}"
                                                 CommandParameter="{Binding}" />
                                         <Button Theme="{StaticResource TonalButton}"
-                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsImporting}"
+                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsBusy}"
                                                 Content="{x:Static lang:Strings.BasesRemove}"
                                                 Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
                                                 CommandParameter="{Binding}" />
