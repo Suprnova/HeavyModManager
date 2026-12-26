@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Shell;
+using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
@@ -106,6 +107,21 @@ public sealed class MainWindowTests : IDisposable
             Button more = window.GetVisualDescendants().OfType<Button>().Single(button => button.Flyout is not null && button.IsEffectivelyVisible);
             return more.TranslatePoint(default, window)!.Value.Y;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Toast_WindowLosesFocus_IsPaused()
+    {
+        (MainWindow window, _) = await ShowWithABaseAsync();
+        ToastView view = window.GetVisualDescendants().OfType<ToastView>().Single();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(view.IsPaused);
+
+        window.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(view.IsPaused);
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -221,6 +221,7 @@
             <Panel>
                 <ContentControl Content="{Binding CurrentPage}" />
                 <toasts:ToastView DataContext="{Binding Toast}"
+                                  IsPaused="{Binding !$parent[Window].IsActive}"
                                   IsEnabled="{Binding $parent[Window].((shell:MainViewModel)DataContext).IsToastOpen}" />
             </Panel>
         </DockPanel>
