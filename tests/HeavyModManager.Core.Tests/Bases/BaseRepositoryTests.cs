@@ -100,6 +100,15 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_NameThatIsTaken_IsNumbered()
+    {
+        await ImportNewAsync(image);
+
+        Assert.Equal("Bfbb (Usa) (1)", (await ImportNewAsync(OtherImage)).Name);
+        Assert.Equal("Bfbb (Usa) (2)", (await ImportNewAsync(new(("boot.HIP", [7], 0)))).Name);
+    }
+
+    [Fact]
     public async Task ImportAsync_MissingObject_RepairsTheBase()
     {
         Base imported = await ImportNewAsync(image);

@@ -282,7 +282,7 @@ public sealed class BaseRepository
         BaseCatalog catalog = Load();
         HashSet<string> damaged = [.. catalog.Unreadable.Select(found => found.Id), .. catalog.Bases.Where(found => found.Disc == disc.Id && !IsComplete(found)).Select(found => found.Id)];
 
-        string name = getDefaultName(await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false), disc.Id);
+        string name = MakeUnique(getDefaultName(await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false), disc.Id), catalog.Bases);
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
         Base imported = Base.Create(name, disc.Id, manifest, fileName);
         (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);
@@ -303,6 +303,16 @@ public sealed class BaseRepository
         records.Write(imported);
         await CreateFolderAsync(imported).ConfigureAwait(false);
         return damaged.Contains(imported.Id) ? new Repaired(imported) : new Imported(imported);
+    }
+
+    private static string MakeUnique(string name, IEnumerable<Base> others)
+    {
+        HashSet<string> taken = [with(StringComparer.OrdinalIgnoreCase), .. others.Select(other => other.Name)];
+        string unique = name;
+        for (int number = 1; taken.Contains(unique); number++)
+            unique = $"{name} ({number})";
+
+        return unique;
     }
 
     private static async Task<string?> ReadTitleAsync(IDisc disc, CancellationToken cancellationToken)
