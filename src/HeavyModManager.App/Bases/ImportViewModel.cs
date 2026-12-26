@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using HeavyModManager.App.Lang;
 using HeavyModManager.Core.Bases;
 
 namespace HeavyModManager.App.Bases;
@@ -23,6 +24,12 @@ internal sealed partial class ImportViewModel(string source) : ObservableObject,
     public partial double? Progress { get; private set; }
 
     /// <summary>
+    /// How fast it's going, or <see langword="null"/> while it's too early to tell.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? Speed { get; private set; }
+
+    /// <summary>
     /// Whether it has been going long enough to show. A file that's refused at once would only make the page flicker.
     /// </summary>
     [ObservableProperty]
@@ -34,7 +41,12 @@ internal sealed partial class ImportViewModel(string source) : ObservableObject,
     /// <exception cref="OperationCanceledException"><see cref="Cancel"/> was called.</exception>
     public async Task<ImportResult> RunAsync(BaseRepository repository)
     {
-        Progress<FileProgress> progress = new(value => Progress = value.TotalBytes is 0 ? 1 : (double)value.CompletedBytes / value.TotalBytes);
+        TransferSpeed speed = new(TimeProvider.System);
+        Progress<FileProgress> progress = new(value =>
+        {
+            Progress = value.TotalBytes is 0 ? 1 : (double)value.CompletedBytes / value.TotalBytes;
+            Speed = speed.Update(value.CompletedBytes) is { } bytes ? DisplayNames.Format(Strings.ImportSpeed, DisplayNames.FormatSize(bytes)) : null;
+        });
         Task<ImportResult> import = repository.ImportAsync(source, progress, cancellation.Token);
         await Task.WhenAny(import, Task.Delay(showDelay, CancellationToken.None));
         IsShown = !import.IsCompleted;

@@ -268,6 +268,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="ImportRepaired" xml:space="preserve">
     <value>"{0}" was repaired.</value>
   </data>
+  <data name="ImportSpeed" xml:space="preserve">
+    <value>{0}/s</value>
+  </data>
   <data name="DialogCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>

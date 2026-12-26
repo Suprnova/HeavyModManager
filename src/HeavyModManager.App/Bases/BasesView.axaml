@@ -52,10 +52,19 @@
                                 <TextBlock Classes="title" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
                             </StackPanel>
                         </DockPanel>
-                        <ProgressBar Maximum="1"
-                                     AutomationProperties.Name="{x:Static lang:Strings.ImportRunning}"
-                                     IsIndeterminate="{Binding IsWaiting}"
-                                     Value="{Binding Progress, TargetNullValue=0}" />
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right"
+                                       Classes="caption muted"
+                                       MinWidth="80"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding Speed}" />
+                            <ProgressBar Maximum="1"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{x:Static lang:Strings.ImportRunning}"
+                                         IsIndeterminate="{Binding IsWaiting}"
+                                         Value="{Binding Progress, TargetNullValue=0}" />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
 
