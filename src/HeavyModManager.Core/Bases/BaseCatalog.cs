@@ -5,7 +5,32 @@ namespace HeavyModManager.Core.Bases;
 /// </summary>
 /// <param name="Bases">The bases that can be used, sorted by ID.</param>
 /// <param name="Unreadable">The bases that can't. While there are any, no stored files are deleted, because these bases could need them.</param>
-public sealed record BaseCatalog(IReadOnlyList<Base> Bases, IReadOnlyList<UnreadableBase> Unreadable);
+public sealed record BaseCatalog(IReadOnlyList<Base> Bases, IReadOnlyList<UnreadableBase> Unreadable)
+{
+    /// <summary>
+    /// Works out how much space the bases' stored files take up. Files with the same contents are stored once, even across bases.
+    /// </summary>
+    /// <returns>The sizes, or <see langword="null"/> if a base is unreadable, because it isn't known which files that one shares.</returns>
+    public BaseStorage? MeasureStorage()
+    {
+        if (Unreadable.Count > 0)
+            return null;
+
+        var objects = Bases
+            .SelectMany(found => found.Manifest.Entries.Values.Distinct().Select(entry => (found.Id, Entry: entry)))
+            .GroupBy(use => use.Entry, use => use.Id)
+            .ToArray();
+        ILookup<string, long> own = objects.Where(users => users.Count() is 1).ToLookup(users => users.Single(), users => users.Key.Size);
+        return new(objects.Sum(users => users.Key.Size), Bases.ToDictionary(found => found.Id, found => own[found.Id].Sum()));
+    }
+}
+
+/// <summary>
+/// How much space bases take up in the store.
+/// </summary>
+/// <param name="TotalBytes">The size of all the bases together.</param>
+/// <param name="OwnBytes">The size of the files that only this base has, by the base's ID. Deleting the base frees this much.</param>
+public sealed record BaseStorage(long TotalBytes, IReadOnlyDictionary<string, long> OwnBytes);
 
 /// <summary>
 /// A base whose record can't be used.

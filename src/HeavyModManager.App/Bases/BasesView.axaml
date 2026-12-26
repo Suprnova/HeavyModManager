@@ -167,7 +167,7 @@
                 </ItemsControl>
 
                 <StackPanel>
-                    <TextBlock Classes="caption muted" HorizontalAlignment="Center" Text="{x:Static lang:Strings.BasesDataFolder}" />
+                    <TextBlock Classes="caption muted" HorizontalAlignment="Center" Text="{Binding DataFolderCaption}" />
                     <SelectableTextBlock Classes="mono muted path" HorizontalAlignment="Center" Text="{Binding DataFolder}" />
                 </StackPanel>
             </StackPanel>

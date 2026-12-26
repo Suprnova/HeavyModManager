@@ -10,14 +10,24 @@ internal sealed class BaseCard
 {
     /// <param name="value">The base.</param>
     /// <param name="isComplete">Whether all of its files are there.</param>
-    public BaseCard(Base value, bool isComplete)
+    /// <param name="ownBytes">The size of the files that only this base has, or <see langword="null"/> if that isn't known.</param>
+    public BaseCard(Base value, bool isComplete, long? ownBytes)
     {
         string game = DisplayNames.GetName(value.Disc.Game);
+        long bytes = value.Manifest.Entries.Values.Distinct().Sum(entry => entry.Size);
         string disc = DisplayNames.Format(Strings.BasesDetails,
             DisplayNames.GetName(value.Disc.Platform),
             DisplayNames.GetName(value.Disc.Region),
-            DisplayNames.FormatSize(value.Manifest.Entries.Values.Sum(entry => entry.Size)));
+            DisplayNames.FormatSize(bytes));
 
+        // Unrelated games have a few small files in common, which isn't worth mentioning.
+        if (bytes - ownBytes is { } shared && shared > bytes / 100)
+        {
+            SharedSize = DisplayNames.FormatSize(shared);
+            disc = DisplayNames.Format(Strings.BasesDetailsShared, disc, SharedSize);
+        }
+
+        FreedSize = ownBytes is { } freed ? DisplayNames.FormatSize(freed) : null;
         Id = value.Id;
         Name = value.Name;
         Details = Name.Contains(game, StringComparison.CurrentCultureIgnoreCase) ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
@@ -39,6 +49,16 @@ internal sealed class BaseCard
     public string Name { get; }
 
     public string? Details { get; }
+
+    /// <summary>
+    /// The size of the files that other bases have too, or <see langword="null"/> if that's next to nothing or isn't known.
+    /// </summary>
+    public string? SharedSize { get; }
+
+    /// <summary>
+    /// How much space removing it frees, or <see langword="null"/> if that isn't known.
+    /// </summary>
+    public string? FreedSize { get; }
 
     /// <summary>
     /// Which file or folder it was imported from, so the player knows what to repair it with.

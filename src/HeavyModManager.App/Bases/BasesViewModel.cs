@@ -18,8 +18,16 @@ internal sealed partial class BasesViewModel(
     private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
 
     private Task queue = Task.CompletedTask;
+    private long? totalBytes;
 
     public string DataFolder { get; } = dataFolder;
+
+    /// <summary>
+    /// What <see cref="DataFolder"/> is, with the size of the games in it if that's known.
+    /// </summary>
+    public string DataFolderCaption => totalBytes is > 0 and { } bytes
+        ? DisplayNames.Format(Strings.BasesDataFolderSize, DisplayNames.FormatSize(bytes))
+        : Strings.BasesDataFolder;
 
     /// <summary>
     /// The bases, and after them the ones that can't be read, or <see langword="null"/> until the data folder has been read.
@@ -66,16 +74,18 @@ internal sealed partial class BasesViewModel(
     {
         try
         {
-            (Bases, Owned) = await Task.Run(() =>
+            (Bases, Owned, totalBytes) = await Task.Run(() =>
             {
                 BaseCatalog catalog = repository.Load();
+                BaseStorage? storage = catalog.MeasureStorage();
                 BaseCard[] cards =
                 [
-                    .. catalog.Bases.Select(found => new BaseCard(found, repository.IsComplete(found))),
+                    .. catalog.Bases.Select(found => new BaseCard(found, repository.IsComplete(found), storage?.OwnBytes[found.Id])),
                     .. catalog.Unreadable.Select(found => new BaseCard(found)),
                 ];
-                return (cards, catalog.Bases.Select(found => (found.Disc.Game, found.Disc.Platform)).ToHashSet());
+                return (cards, catalog.Bases.Select(found => (found.Disc.Game, found.Disc.Platform)).ToHashSet(), storage?.TotalBytes);
             });
+            OnPropertyChanged(nameof(DataFolderCaption));
             LoadError = null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -217,7 +227,17 @@ internal sealed partial class BasesViewModel(
     private void Remove(BaseCard card) =>
         showDialog(new MessageViewModel(
             DisplayNames.Format(Strings.RemoveBaseTitle, card.Name),
-            card.Source is null ? Strings.RemoveBaseDescription : $"{card.Source}\n\n{Strings.RemoveBaseDescription}",
+            string.Join("\n\n", new[]
+            {
+                card.Source,
+                Strings.RemoveBaseDescription,
+                card switch
+                {
+                    { FreedSize: { } freed, SharedSize: { } shared } => DisplayNames.Format(Strings.RemoveBaseFreesShared, freed, shared),
+                    { FreedSize: { } freed } => DisplayNames.Format(Strings.RemoveBaseFrees, freed),
+                    _ => null,
+                },
+            }.OfType<string>()),
             Strings.BasesRemove,
             () => DeleteCommand.Execute(card)));
 

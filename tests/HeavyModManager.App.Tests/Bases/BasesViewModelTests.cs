@@ -214,6 +214,34 @@ public sealed class BasesViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_BasesThatShareFiles_ShowsHowMuch()
+    {
+        const int megabyte = 1024 * 1024;
+        byte[] shared = new byte[5 * megabyte];
+        await ImportAsync("first.iso", new GameCubeImage(("shared.HIP", shared, 0)).ToArray());
+        await ImportAsync("second.iso", new GameCubeImage(("shared.HIP", shared, 0), ("own.HIP", [.. Enumerable.Repeat((byte)1, 2 * megabyte)], 0)).ToArray());
+
+        BaseCard second = bases.Bases!.Single(card => card.Source!.Contains("second", StringComparison.Ordinal));
+        Assert.Equal("GameCube (USA) · 8 MB · 6 MB shared with other games", second.Details);
+        Assert.Contains("8 MB", bases.DataFolderCaption, StringComparison.Ordinal);
+        bases.RemoveCommand.Execute(second);
+        Assert.Contains("frees 3 MB. The other 6 MB is shared", Assert.IsType<MessageViewModel>(dialog).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LoadAsync_UnreadableBase_DoesNotGuessWhatIsShared()
+    {
+        await ImportAsync("game.iso", Image);
+        await ImportAsync("other.iso", OtherImage);
+        File.Delete(Path.Combine(DataFolder, "manifests", "bases", $"{bases.Bases![0].Id}.json"));
+
+        await bases.LoadAsync();
+
+        Assert.All(bases.Bases!, card => Assert.Equal((null, null), (card.SharedSize, card.FreedSize)));
+        Assert.Equal(Strings.BasesDataFolder, bases.DataFolderCaption);
+    }
+
+    [Fact]
     public async Task Remove_Base_DeletesItOnlyOnceConfirmed()
     {
         await ImportAsync("game.iso", Image);

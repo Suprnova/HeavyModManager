@@ -168,6 +168,9 @@
   <data name="BasesDataFolder" xml:space="preserve">
     <value>Your games are kept in</value>
   </data>
+  <data name="BasesDataFolderSize" xml:space="preserve">
+    <value>Your games use {0} and are kept in</value>
+  </data>
   <data name="BasesLoadFailed" xml:space="preserve">
     <value>Your games can't be listed. {0}</value>
   </data>
@@ -271,6 +274,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesDetailsWithGame" xml:space="preserve">
     <value>{0} · {1}</value>
   </data>
+  <data name="BasesDetailsShared" xml:space="preserve">
+    <value>{0} · {1} shared with other games</value>
+  </data>
   <data name="BasesFileName" xml:space="preserve">
     <value>Imported from {0}</value>
   </data>
@@ -291,6 +297,12 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="RemoveBaseDescription" xml:space="preserve">
     <value>This deletes Heavy Mod Manager's copy of the game. The file or folder you imported it from isn't touched.</value>
+  </data>
+  <data name="RemoveBaseFrees" xml:space="preserve">
+    <value>Removing it frees {0}.</value>
+  </data>
+  <data name="RemoveBaseFreesShared" xml:space="preserve">
+    <value>Removing it frees {0}. The other {1} is shared with other games.</value>
   </data>
   <data name="RemoveBaseSucceeded" xml:space="preserve">
     <value>"{0}" was removed.</value>
