@@ -4,6 +4,7 @@ using HeavyModManager.App.Home;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Shell;
+using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Games;
 
 namespace HeavyModManager.App.Tests.Shell;
@@ -45,6 +46,17 @@ public class MainViewModelTests
         viewModel.NavigateCommand.Execute(ItemFor(pageType));
 
         Assert.Equal(hasSearch, viewModel.HasSearch);
+    }
+
+    [Fact]
+    public void Navigate_WithAToast_ClosesIt()
+    {
+        viewModel.ShowToast(new("message", ToastKind.Info));
+        Assert.True(viewModel.IsToastOpen);
+
+        viewModel.NavigateCommand.Execute(ItemFor(typeof(LibraryViewModel)));
+
+        Assert.False(viewModel.IsToastOpen);
     }
 
     [Theory]

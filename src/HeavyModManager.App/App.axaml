@@ -94,6 +94,10 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="SuccessContainerBrush" Color="#D3F4D9" />
+                    <SolidColorBrush x:Key="OnSuccessContainerBrush" Color="#0B461B" />
+                    <SolidColorBrush x:Key="ErrorContainerBrush" Color="#FFDAD6" />
+                    <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#93000A" />
                     <SolidColorBrush x:Key="ScrimBrush" Color="#66191B23" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
@@ -110,6 +114,10 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#002979" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="SuccessContainerBrush" Color="#0B461B" />
+                    <SolidColorBrush x:Key="OnSuccessContainerBrush" Color="#D3F4D9" />
+                    <SolidColorBrush x:Key="ErrorContainerBrush" Color="#93000A" />
+                    <SolidColorBrush x:Key="OnErrorContainerBrush" Color="#FFDAD6" />
                     <SolidColorBrush x:Key="ScrimBrush" Color="#B30E1015" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:dialogs="using:HeavyModManager.App.Dialogs"
         xmlns:shell="using:HeavyModManager.App.Shell"
+        xmlns:toasts="using:HeavyModManager.App.Toasts"
         xmlns:converters="using:HeavyModManager.App.Converters"
         xmlns:games="using:HeavyModManager.Core.Games"
         xmlns:lang="using:HeavyModManager.App.Lang"
@@ -223,7 +224,11 @@
                 </DockPanel>
             </Border>
 
-            <ContentControl Content="{Binding CurrentPage}" />
+            <Panel>
+                <ContentControl Content="{Binding CurrentPage}" />
+                <toasts:ToastView DataContext="{Binding Toast}"
+                                  IsEnabled="{Binding $parent[Window].((shell:MainViewModel)DataContext).IsToastOpen}" />
+            </Panel>
         </DockPanel>
 
         <Panel IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}">

@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="using:HeavyModManager.App.Shell"
+             xmlns:toasts="using:HeavyModManager.App.Toasts"
+             xmlns:lang="using:HeavyModManager.App.Lang"
+             x:Class="HeavyModManager.App.Toasts.ToastView"
+             x:ClassModifier="internal"
+             x:DataType="toasts:Toast"
+             ClipToBounds="False"
+             MaxWidth="640"
+             Margin="28"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Bottom">
+    <UserControl.Styles>
+        <Style Selector="toasts|ToastView">
+            <Setter Property="RenderTransform" Value="translateY(0px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="toasts|ToastView:disabled">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="RenderTransform" Value="translateY(24px)" />
+        </Style>
+        <Style Selector="Border.toast">
+            <Setter Property="Background" Value="{DynamicResource SurfaceContainerHighestBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnSurfaceBrush}" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="BoxShadow" Value="0 4 16 0 #33000000" />
+        </Style>
+        <Style Selector="Border.toast.success">
+            <Setter Property="Background" Value="{DynamicResource SuccessContainerBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnSuccessContainerBrush}" />
+        </Style>
+        <Style Selector="Border.toast.error">
+            <Setter Property="Background" Value="{DynamicResource ErrorContainerBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnErrorContainerBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <ControlTheme x:Key="CloseButtonTheme" TargetType="Button">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="2"
+                            CornerRadius="14">
+                        <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^:pointerover">
+                <Setter Property="Opacity" Value="1" />
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="Opacity" Value="1" />
+                <Setter Property="BorderBrush" Value="{Binding $self.(TextElement.Foreground)}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+
+    <Border Classes="toast" Classes.success="{Binding IsSuccess}" Classes.error="{Binding IsError}">
+        <!-- clips the bar to the corners; clipping the outer border would cut off its shadow -->
+        <Border CornerRadius="12" ClipToBounds="True">
+            <Panel>
+                <DockPanel Margin="20,12,12,15">
+                    <Button x:Name="CloseButton"
+                            DockPanel.Dock="Right"
+                            Theme="{StaticResource CloseButtonTheme}"
+                            FontSize="18"
+                            Content="×"
+                            AutomationProperties.Name="{x:Static lang:Strings.DialogClose}"
+                            Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseToastCommand}" />
+                    <TextBlock FontSize="14"
+                               LineHeight="20"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Assertive"
+                               Text="{Binding Text}" />
+                </DockPanel>
+                <Border x:Name="TimeLeft"
+                        Height="3"
+                        VerticalAlignment="Bottom"
+                        RenderTransformOrigin="0%,50%"
+                        Opacity="0.5"
+                        Background="{Binding $self.(TextElement.Foreground)}" />
+            </Panel>
+        </Border>
+    </Border>
+</UserControl>

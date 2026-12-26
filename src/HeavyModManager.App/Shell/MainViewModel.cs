@@ -8,6 +8,7 @@ using HeavyModManager.App.Home;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
+using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Games;
 using System.Diagnostics.CodeAnalysis;
 
@@ -75,6 +76,7 @@ internal sealed partial class MainViewModel : ObservableObject
     {
         SelectedItem = item;
         CurrentPage = item.Page;
+        CloseToast();
     }
 
     /// <summary>
@@ -85,6 +87,28 @@ internal sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseDialog() => Dialog = null;
+
+    /// <summary>
+    /// The latest message over the page. It stays after it closes, so that it can fade out.
+    /// </summary>
+    [ObservableProperty]
+    public partial Toast? Toast { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsToastOpen { get; private set; }
+
+    [RelayCommand]
+    private void CloseToast() => IsToastOpen = false;
+
+    /// <summary>
+    /// Shows a message in place of the current one.
+    /// </summary>
+    /// <param name="toast">The message, or <see langword="null"/> to only close the current one.</param>
+    public void ShowToast(Toast? toast)
+    {
+        Toast = toast ?? Toast;
+        IsToastOpen = toast is not null;
+    }
 
     private void ShowAbout() => CurrentPage = about;
 
