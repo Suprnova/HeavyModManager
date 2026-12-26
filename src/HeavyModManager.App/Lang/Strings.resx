@@ -407,7 +407,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
     <value>"{0}" has missing or damaged files. Repair it with a copy of its disc.</value>
   </data>
   <data name="CheckRecoveredFiles" xml:space="preserve">
-    <value>"{0}" was fixed. The files you had changed are now in the "recovered" folder.</value>
+    <value>"{0}" was fixed. Files that didn't match are now in the "recovered" folder.</value>
   </data>
   <data name="CheckFolderDeleted" xml:space="preserve">
     <value>The folder of "{0}" is missing.</value>
