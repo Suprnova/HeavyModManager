@@ -265,6 +265,21 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesFileName" xml:space="preserve">
     <value>Imported from {0}</value>
   </data>
+  <data name="BasesRemove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="RemoveBaseTitle" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="RemoveBaseDescription" xml:space="preserve">
+    <value>This deletes Heavy Mod Manager's copy of the game. The file or folder you imported it from isn't touched.</value>
+  </data>
+  <data name="RemoveBaseSucceeded" xml:space="preserve">
+    <value>"{0}" was removed.</value>
+  </data>
+  <data name="RemoveBaseFailed" xml:space="preserve">
+    <value>"{0}" couldn't be removed. {1}</value>
+  </data>
   <data name="ImportRepaired" xml:space="preserve">
     <value>"{0}" was repaired.</value>
   </data>

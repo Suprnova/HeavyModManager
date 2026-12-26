@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
@@ -10,7 +11,8 @@ namespace HeavyModManager.App.Bases;
 /// <summary>
 /// Lists the imported games, and imports more.
 /// </summary>
-internal sealed partial class BasesViewModel(BaseRepository repository, string dataFolder, Action<Toast?> showToast) : ObservableObject
+internal sealed partial class BasesViewModel(
+    BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog) : ObservableObject
 {
     public string DataFolder { get; } = dataFolder;
 
@@ -94,6 +96,32 @@ internal sealed partial class BasesViewModel(BaseRepository repository, string d
         {
             return new(DisplayNames.Format(Strings.ImportFailed, exception.Message), ToastKind.Error);
         }
+    }
+
+    [RelayCommand]
+    private void Remove(BaseCard card) =>
+        showDialog(new MessageViewModel(
+            DisplayNames.Format(Strings.RemoveBaseTitle, card.Name),
+            card.Source is null ? Strings.RemoveBaseDescription : $"{card.Source}\n\n{Strings.RemoveBaseDescription}",
+            Strings.BasesRemove,
+            () => DeleteCommand.Execute(card)));
+
+    [RelayCommand]
+    private async Task DeleteAsync(BaseCard card)
+    {
+        Toast toast;
+        try
+        {
+            await repository.DeleteAsync(card.Id);
+            toast = new(DisplayNames.Format(Strings.RemoveBaseSucceeded, card.Name), ToastKind.Success);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            toast = new(DisplayNames.Format(Strings.RemoveBaseFailed, card.Name, exception.Message), ToastKind.Error);
+        }
+
+        await LoadAsync();
+        showToast(toast);
     }
 
     private static Toast Describe(ImportResult result) => result switch

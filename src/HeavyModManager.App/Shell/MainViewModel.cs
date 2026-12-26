@@ -24,7 +24,7 @@ internal sealed partial class MainViewModel : ObservableObject
     public MainViewModel(BaseRepository repository, string dataFolder)
     {
         this.repository = repository;
-        bases = new(repository, dataFolder, ShowToast);
+        bases = new(repository, dataFolder, ShowToast, ShowDialog);
         basesItem = new(Strings.NavBases, bases);
         about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());

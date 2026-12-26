@@ -89,24 +89,34 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="bases:BaseCard">
                             <Border Classes="card" Padding="24">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Classes="title" FontSize="18" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
-                                    <TextBlock Classes="caption muted"
-                                               TextWrapping="Wrap"
-                                               Text="{Binding Details}"
-                                               IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Classes="body"
-                                               TextWrapping="Wrap"
-                                               Text="{Binding Problem}"
-                                               IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <SelectableTextBlock Classes="caption muted"
-                                                         TextTrimming="CharacterEllipsis"
-                                                         Text="{Binding Source}"
-                                                         IsVisible="{Binding Source, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <SelectableTextBlock Classes="mono muted"
-                                                         Text="{Binding Id}"
-                                                         IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                </StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right"
+                                            Margin="16,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Theme="{StaticResource TonalButton}"
+                                            IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).Import.IsShown, FallbackValue=True}"
+                                            Content="{x:Static lang:Strings.BasesRemove}"
+                                            Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="title" FontSize="18" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                        <TextBlock Classes="caption muted"
+                                                   TextWrapping="Wrap"
+                                                   Text="{Binding Details}"
+                                                   IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <TextBlock Classes="body"
+                                                   TextWrapping="Wrap"
+                                                   Text="{Binding Problem}"
+                                                   IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <SelectableTextBlock Classes="caption muted"
+                                                             TextTrimming="CharacterEllipsis"
+                                                             Text="{Binding Source}"
+                                                             IsVisible="{Binding Source, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        <SelectableTextBlock Classes="mono muted"
+                                                             Text="{Binding Id}"
+                                                             IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

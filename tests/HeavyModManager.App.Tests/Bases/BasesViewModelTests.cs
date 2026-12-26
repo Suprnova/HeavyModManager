@@ -1,4 +1,5 @@
 using HeavyModManager.App.Bases;
+using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Games;
@@ -13,8 +14,9 @@ public sealed class BasesViewModelTests : IDisposable
     private readonly TempFolder folder = new();
     private readonly BasesViewModel bases;
     private Toast? toast;
+    private DialogViewModel? dialog;
 
-    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder"), DataFolder, shown => toast = shown);
+    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder"), DataFolder, shown => toast = shown, shown => dialog = shown);
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
@@ -110,6 +112,21 @@ public sealed class BasesViewModelTests : IDisposable
         BaseCard card = Assert.Single(bases.Bases!);
         Assert.Equal(Strings.UnreadableBaseMissing, card.Problem);
         Assert.False(bases.IsEmpty);
+    }
+
+    [Fact]
+    public async Task Remove_Base_DeletesItOnlyOnceConfirmed()
+    {
+        await ImportAsync("game.iso", Image);
+
+        bases.RemoveCommand.Execute(bases.Bases![0]);
+        Assert.Null(bases.DeleteCommand.ExecutionTask);
+        dialog!.Confirm();
+        await bases.DeleteCommand.ExecutionTask!;
+
+        Assert.True(bases.IsEmpty);
+        Assert.True(toast!.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(folder.FullPath, "game.iso")));
     }
 
     private static byte[] Image => new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray();
