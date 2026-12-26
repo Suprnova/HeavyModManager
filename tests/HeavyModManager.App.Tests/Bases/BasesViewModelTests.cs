@@ -111,7 +111,26 @@ public sealed class BasesViewModelTests : IDisposable
 
         BaseCard card = Assert.Single(bases.Bases!);
         Assert.Equal(Strings.UnreadableBaseMissing, card.Problem);
+        Assert.True(card.CanRepair);
         Assert.False(bases.IsEmpty);
+    }
+
+    [Fact]
+    public async Task Import_LostFiles_AreRepairedByTheSameDiscOnly()
+    {
+        await ImportAsync("game.iso", Image);
+        await LoseFilesAsync();
+        BaseCard damaged = Assert.Single(bases.Bases!);
+        Assert.True(damaged.IsIncomplete);
+
+        await ImportAsync("other.iso", OtherImage, damaged);
+        Assert.True(toast!.IsError);
+        Assert.Equal(2, bases.Bases!.Count);
+        Assert.Contains(bases.Bases, card => card.CanRepair);
+
+        await ImportAsync("copy.iso", Image, damaged);
+        Assert.Equal($"\"{Strings.GameBfbb}\" was repaired.", toast.Text);
+        Assert.DoesNotContain(bases.Bases, card => card.CanRepair);
     }
 
     [Fact]
@@ -129,6 +148,18 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.True(File.Exists(Path.Combine(folder.FullPath, "game.iso")));
     }
 
+    private async Task LoseFilesAsync()
+    {
+        string moved = Path.Combine(folder.FullPath, "lost");
+        Directory.CreateDirectory(moved);
+        foreach (string name in new[] { "objects", "bases" })
+            Directory.Move(Path.Combine(DataFolder, name), Path.Combine(moved, name));
+
+        await bases.LoadAsync();
+    }
+
+    private static byte[] OtherImage => new GameCubeImage(("boot.HIP", [4, 5, 6], 0)).ToArray();
+
     private static byte[] Image => new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray();
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -139,10 +170,10 @@ public sealed class BasesViewModelTests : IDisposable
             await Task.Delay(10, timeout.Token);
     }
 
-    private async Task ImportAsync(string name, byte[] contents)
+    private async Task ImportAsync(string name, byte[] contents, BaseCard? repairs = null)
     {
         string path = Path.Combine(folder.FullPath, name);
         await File.WriteAllBytesAsync(path, contents, TestContext.Current.CancellationToken);
-        await bases.ImportAsync(path);
+        await bases.ImportAsync(path, repairs);
     }
 }

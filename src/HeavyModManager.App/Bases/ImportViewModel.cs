@@ -8,13 +8,16 @@ namespace HeavyModManager.App.Bases;
 /// The import of one disc image or extracted folder.
 /// </summary>
 /// <param name="source">The path of the image or folder.</param>
-internal sealed partial class ImportViewModel(string source) : ObservableObject, IDisposable
+/// <param name="repairs">The base the player wants to repair with it, if any.</param>
+internal sealed partial class ImportViewModel(string source, BaseCard? repairs = null) : ObservableObject, IDisposable
 {
     private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly CancellationTokenSource cancellation = new();
 
     public string Name { get; } = Path.GetFileName(Path.TrimEndingDirectorySeparator(source));
+
+    public BaseCard? Repairs { get; } = repairs;
 
     /// <summary>
     /// How much is done, from 0 to 1, or <see langword="null"/> while it waits to start.

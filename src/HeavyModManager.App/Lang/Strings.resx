@@ -265,8 +265,17 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesFileName" xml:space="preserve">
     <value>Imported from {0}</value>
   </data>
+  <data name="BasesRepair" xml:space="preserve">
+    <value>Repair</value>
+  </data>
   <data name="BasesRemove" xml:space="preserve">
     <value>Remove</value>
+  </data>
+  <data name="BasesRepairPicker" xml:space="preserve">
+    <value>Choose a copy of {0}</value>
+  </data>
+  <data name="BasesIncomplete" xml:space="preserve">
+    <value>Files missing</value>
   </data>
   <data name="RemoveBaseTitle" xml:space="preserve">
     <value>Remove {0}?</value>
@@ -282,6 +291,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="ImportRepaired" xml:space="preserve">
     <value>"{0}" was repaired.</value>
+  </data>
+  <data name="ImportNotTheRepair" xml:space="preserve">
+    <value>This is a different copy, so it was imported separately. "{0}" still needs repair.</value>
   </data>
   <data name="ImportSpeed" xml:space="preserve">
     <value>{0}/s</value>

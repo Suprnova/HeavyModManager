@@ -49,7 +49,7 @@ internal sealed partial class BasesViewModel(
                 BaseCatalog catalog = repository.Load();
                 return
                 [
-                    .. catalog.Bases.Select(found => new BaseCard(found)),
+                    .. catalog.Bases.Select(found => new BaseCard(found, repository.IsComplete(found))),
                     .. catalog.Unreadable.Select(found => new BaseCard(found)),
                 ];
             });
@@ -65,13 +65,14 @@ internal sealed partial class BasesViewModel(
     /// Imports a game, unless another import is running.
     /// </summary>
     /// <param name="source">The path of the disc image, or of the extracted folder.</param>
-    public async Task ImportAsync(string source)
+    /// <param name="repairs">The base the player wants to repair with it, if any.</param>
+    public async Task ImportAsync(string source, BaseCard? repairs = null)
     {
         if (Import is not null)
             return;
 
         showToast(null);
-        using ImportViewModel import = Import = new(source);
+        using ImportViewModel import = Import = new(source, repairs);
         Toast outcome = await RunAsync(import);
         Import = null;
         showToast(outcome);
@@ -86,7 +87,7 @@ internal sealed partial class BasesViewModel(
         {
             ImportResult result = await import.RunAsync(repository);
             await LoadAsync();
-            return Describe(result);
+            return Describe(result, import.Repairs);
         }
         catch (OperationCanceledException)
         {
@@ -124,8 +125,9 @@ internal sealed partial class BasesViewModel(
         showToast(toast);
     }
 
-    private static Toast Describe(ImportResult result) => result switch
+    private static Toast Describe(ImportResult result, BaseCard? repairs) => result switch
     {
+        Imported imported when repairs is not null && repairs.Id != imported.Base.Id => new(DisplayNames.Format(Strings.ImportNotTheRepair, repairs.Name), ToastKind.Error),
         Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, GetName(imported.Base)), ToastKind.Success),
         Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, GetName(repaired.Base)), ToastKind.Success),
         AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, GetName(existing.Base)), ToastKind.Info),

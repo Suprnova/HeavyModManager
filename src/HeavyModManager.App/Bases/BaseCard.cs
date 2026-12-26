@@ -8,7 +8,9 @@ namespace HeavyModManager.App.Bases;
 /// </summary>
 internal sealed class BaseCard
 {
-    public BaseCard(Base value)
+    /// <param name="value">The base.</param>
+    /// <param name="isComplete">Whether all of its files are there.</param>
+    public BaseCard(Base value, bool isComplete)
     {
         string game = DisplayNames.GetName(value.Disc.Game);
         string disc = DisplayNames.Format(Strings.BasesDetails,
@@ -20,6 +22,8 @@ internal sealed class BaseCard
         Name = value.Name ?? game;
         Details = Name == game ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
         Source = value.FileName is { } fileName ? DisplayNames.Format(Strings.BasesFileName, fileName) : null;
+        IsIncomplete = !isComplete;
+        CanRepair = IsIncomplete;
     }
 
     public BaseCard(UnreadableBase value)
@@ -27,6 +31,7 @@ internal sealed class BaseCard
         Id = value.Id;
         Name = value.Id;
         Problem = DisplayNames.Explain(value.Reason);
+        CanRepair = value.Reason is UnreadableBaseReason.Missing or UnreadableBaseReason.Damaged;
     }
 
     public string Id { get; }
@@ -44,4 +49,11 @@ internal sealed class BaseCard
     /// Why the base can't be read, or <see langword="null"/> if it can.
     /// </summary>
     public string? Problem { get; }
+
+    public bool IsIncomplete { get; }
+
+    /// <summary>
+    /// Whether importing the same disc again would fix it.
+    /// </summary>
+    public bool CanRepair { get; }
 }
