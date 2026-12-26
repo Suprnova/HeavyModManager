@@ -17,6 +17,7 @@ internal sealed partial class App : Application
         AvaloniaXamlLoader.Load(this);
         SmoothScrolling.Enable();
         DropDownDismissal.Enable();
+        TextBoxDeselection.Enable();
     }
 
     public override void OnFrameworkInitializationCompleted()
