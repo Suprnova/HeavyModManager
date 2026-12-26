@@ -319,6 +319,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesMore" xml:space="preserve">
     <value>More actions</value>
   </data>
+  <data name="BasesOpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
   <data name="BasesVerify" xml:space="preserve">
     <value>Verify files</value>
   </data>
@@ -408,5 +411,11 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="CheckFolderDeleted" xml:space="preserve">
     <value>The folder of "{0}" is missing.</value>
+  </data>
+  <data name="OpenFolderUnsupported" xml:space="preserve">
+    <value>This drive can't show a game's files as a folder.</value>
+  </data>
+  <data name="OpenFolderFailed" xml:space="preserve">
+    <value>The folder can't be opened. {0}</value>
   </data>
 </root>

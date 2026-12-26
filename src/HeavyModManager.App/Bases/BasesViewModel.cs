@@ -6,6 +6,7 @@ using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 
 namespace HeavyModManager.App.Bases;
 
@@ -13,7 +14,7 @@ namespace HeavyModManager.App.Bases;
 /// Lists the imported games, and imports more.
 /// </summary>
 internal sealed partial class BasesViewModel(
-    BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog) : ObservableObject
+    BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog, Action<string> openFolder) : ObservableObject
 {
     private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
 
@@ -68,7 +69,7 @@ internal sealed partial class BasesViewModel(
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmptyCardShown))]
-    [NotifyCanExecuteChangedFor(nameof(RenameCommand), nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenFolderCommand), nameof(RenameCommand), nameof(RemoveCommand))]
     public partial bool IsBusy { get; private set; }
 
     public async Task LoadAsync()
@@ -217,6 +218,34 @@ internal sealed partial class BasesViewModel(
 
     // The data folder is locked during a job, so these would only wait for it.
     private bool CanChange() => !IsBusy;
+
+    /// <summary>
+    /// Shows a base's files, after making sure that they're the real ones.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChange))]
+    private async Task OpenFolderAsync(BaseCard card)
+    {
+        Toast? toast;
+        try
+        {
+            toast = card.DescribeProblem(await repository.CheckAsync(card.Id, restoreFolder: true));
+            string folder = repository.GetFolderPath(card.Id);
+            if (toast is not { IsError: true })
+            {
+                if (Directory.Exists(folder))
+                    openFolder(folder);
+                else
+                    toast = new(Strings.OpenFolderUnsupported, ToastKind.Info);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            toast = new(DisplayNames.Format(Strings.OpenFolderFailed, exception.Message), ToastKind.Error);
+        }
+
+        await LoadAsync();
+        showToast(toast);
+    }
 
     [RelayCommand(CanExecute = nameof(CanChange))]
     private void Rename(BaseCard card) =>

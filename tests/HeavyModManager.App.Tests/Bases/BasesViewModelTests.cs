@@ -19,8 +19,9 @@ public sealed class BasesViewModelTests : IDisposable
     private readonly BasesViewModel bases;
     private Toast? toast;
     private DialogViewModel? dialog;
+    private string? opened;
 
-    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder", DisplayNames.GetDefaultName), DataFolder, shown => toast = shown, shown => dialog = shown);
+    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder", DisplayNames.GetDefaultName), DataFolder, shown => toast = shown, shown => dialog = shown, path => opened = path);
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
@@ -212,6 +213,49 @@ public sealed class BasesViewModelTests : IDisposable
 
         Assert.Empty(bases.Jobs);
         Assert.Equal(2, bases.Bases!.Count);
+    }
+
+    [Fact]
+    public async Task OpenFolder_ChangedFile_OpensTheRealOneAndKeepsTheChange()
+    {
+        await ImportAsync("game.iso", Image);
+        string files = Path.Combine(DataFolder, "bases", bases.Bases![0].Id);
+        string changed = Path.Combine(files, "files", "boot.HIP");
+        File.SetAttributes(changed, FileAttributes.Normal);
+        File.Delete(changed);
+        await File.WriteAllTextAsync(changed, "my edit", TestContext.Current.CancellationToken);
+
+        await bases.OpenFolderCommand.ExecuteAsync(bases.Bases[0]);
+
+        Assert.Equal(files, opened);
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(changed, TestContext.Current.CancellationToken));
+        Assert.Contains("recovered", toast!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OpenFolder_DeletedFolder_RestoresIt()
+    {
+        await ImportAsync("game.iso", Image);
+        string files = Path.Combine(DataFolder, "bases", bases.Bases![0].Id);
+        Directory.Move(files, Path.Combine(folder.FullPath, "deleted"));
+
+        await bases.OpenFolderCommand.ExecuteAsync(bases.Bases[0]);
+
+        Assert.Equal(files, opened);
+        Assert.True(File.Exists(Path.Combine(files, "files", "boot.HIP")));
+    }
+
+    [Fact]
+    public async Task OpenFolder_LostFiles_ExplainsInstead()
+    {
+        await ImportAsync("game.iso", Image);
+        await LoseFilesAsync();
+
+        await bases.OpenFolderCommand.ExecuteAsync(bases.Bases![0]);
+
+        Assert.Null(opened);
+        Assert.True(toast!.IsError);
+        Assert.True(bases.Bases[0].CanRepair);
     }
 
     [Fact]

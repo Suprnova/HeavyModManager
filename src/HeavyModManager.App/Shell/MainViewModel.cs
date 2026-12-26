@@ -10,6 +10,7 @@ using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace HeavyModManager.App.Shell;
@@ -24,7 +25,7 @@ internal sealed partial class MainViewModel : ObservableObject
     public MainViewModel(BaseRepository repository, string dataFolder)
     {
         this.repository = repository;
-        bases = new(repository, dataFolder, ShowToast, ShowDialog);
+        bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
         bases.PropertyChanged += (_, e) =>
@@ -140,6 +141,8 @@ internal sealed partial class MainViewModel : ObservableObject
     private void ShowAbout() => CurrentPage = about;
 
     private void ShowDialog(DialogViewModel dialog) => Dialog = dialog;
+
+    private static void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 
     // oldValue is null on the first assignment, despite the generated signature.
     partial void OnSelectedItemChanged(NavItem oldValue, NavItem newValue)

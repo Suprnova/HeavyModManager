@@ -120,6 +120,18 @@ public sealed class BaseRepository
     }
 
     /// <summary>
+    /// Gets where a base's files can be browsed. There's no folder if it was deleted, or if the drive doesn't have hard links.
+    /// </summary>
+    /// <param name="id">The ID of the base.</param>
+    /// <returns>The path of the folder.</returns>
+    /// <exception cref="ArgumentException"><paramref name="id"/> can't be the name of a record.</exception>
+    public string GetFolderPath(string id)
+    {
+        ThrowIfNotAName(id);
+        return Path.Combine(basesFolder, id);
+    }
+
+    /// <summary>
     /// Changes a base's name, waiting for any other change to the data folder to finish first. Its ID stays the same.
     /// </summary>
     /// <param name="id">The ID of the base.</param>
