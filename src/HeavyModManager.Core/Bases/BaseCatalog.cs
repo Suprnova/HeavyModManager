@@ -1,7 +1,7 @@
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
-/// Every base in a data folder, as read by <see cref="GameRepository.Load"/>.
+/// Every base in a data folder, as read by <see cref="BaseRepository.Load"/>.
 /// </summary>
 /// <param name="Bases">The bases that can be used, sorted by ID.</param>
 /// <param name="Unreadable">The bases that can't. While there are any, no stored files are deleted, because these bases could need them.</param>

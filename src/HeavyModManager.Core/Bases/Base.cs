@@ -1,8 +1,9 @@
+using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
 /// A complete game that mods can be applied to.

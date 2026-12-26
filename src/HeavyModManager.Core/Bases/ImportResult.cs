@@ -1,7 +1,7 @@
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
-/// The outcome of <see cref="GameRepository.ImportAsync"/>.
+/// The outcome of <see cref="BaseRepository.ImportAsync"/>.
 /// </summary>
 public closed record ImportResult;
 

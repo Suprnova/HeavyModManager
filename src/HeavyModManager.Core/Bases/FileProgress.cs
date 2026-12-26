@@ -1,4 +1,4 @@
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
 /// How far an operation on a game's files has got.

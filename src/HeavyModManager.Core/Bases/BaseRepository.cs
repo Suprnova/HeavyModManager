@@ -1,14 +1,15 @@
 using HeavyModManager.Core.Discs;
+using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
 /// The bases in a data folder.
 /// </summary>
-public sealed partial class GameRepository
+public sealed partial class BaseRepository
 {
     private readonly string dataFolder;
     private readonly string readme;
@@ -24,12 +25,12 @@ public sealed partial class GameRepository
     /// </summary>
     /// <param name="dataFolder">The path of the data folder.</param>
     /// <param name="readme">What <c>README.txt</c> in the data folder tells the player, in their language.</param>
-    public GameRepository(string dataFolder, string readme)
+    public BaseRepository(string dataFolder, string readme)
         : this(dataFolder, readme, GetFreeSpace)
     {
     }
 
-    internal GameRepository(string dataFolder, string readme, Func<string, long> getFreeSpace)
+    internal BaseRepository(string dataFolder, string readme, Func<string, long> getFreeSpace)
     {
         ArgumentNullException.ThrowIfNull(readme);
 

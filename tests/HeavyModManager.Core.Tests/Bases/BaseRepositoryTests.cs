@@ -1,19 +1,20 @@
+using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests.Discs;
 
-namespace HeavyModManager.Core.Tests.Games;
+namespace HeavyModManager.Core.Tests.Bases;
 
-public sealed class GameRepositoryTests : IDisposable
+public sealed class BaseRepositoryTests : IDisposable
 {
     private const string NewerRecord = "{\"formatVersion\":2,\"game\":{}}";
 
     private readonly TempFolder folder = new();
     private readonly GameCubeImage image = new(("boot.HIP", [1, 2, 3], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0));
     private readonly ObjectStore store;
-    private readonly GameRepository repository;
+    private readonly BaseRepository repository;
 
-    public GameRepositoryTests()
+    public BaseRepositoryTests()
     {
         store = new(DataFolder);
         repository = new(DataFolder, "about this folder\n");
@@ -207,7 +208,7 @@ public sealed class GameRepositoryTests : IDisposable
     {
         long total = (await ImportNewAsync(image)).Manifest.Entries.Values.Sum(entry => entry.Size);
         string data = Path.Combine(folder.FullPath, "full");
-        GameRepository full = new(data, "", _ => total - 5);
+        BaseRepository full = new(data, "", _ => total - 5);
 
         ImportResult result = await full.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -280,7 +281,7 @@ public sealed class GameRepositoryTests : IDisposable
 
         foreach (string text in new[] { "lipu ni li toki e poki ni", "pri ĉi tiu dosierujo" })
         {
-            GameRepository translated = new(DataFolder, text);
+            BaseRepository translated = new(DataFolder, text);
             await translated.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(text, await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
@@ -602,7 +603,7 @@ public sealed class GameRepositoryTests : IDisposable
     public async Task CleanUpAsync_ReadmeInAnotherLanguage_IsReplaced()
     {
         await ImportNewAsync(image);
-        GameRepository translated = new(DataFolder, "lipu ni li toki e poki ni");
+        BaseRepository translated = new(DataFolder, "lipu ni li toki e poki ni");
 
         await translated.CleanUpAsync();
 
@@ -616,7 +617,7 @@ public sealed class GameRepositoryTests : IDisposable
     {
         await ImportNewAsync(image);
         File.SetLastWriteTimeUtc(ReadmePath, File.GetLastWriteTimeUtc(ReadmePath).AddHours(hours));
-        GameRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
 
         await translated.CleanUpAsync();
 
@@ -667,7 +668,7 @@ public sealed class GameRepositoryTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows stops a file in use from being replaced.");
         Base imported = await ImportNewAsync(image);
         await store.AddAsync(new MemoryStream([7, 7, 7]), TestContext.Current.CancellationToken);
-        GameRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
         using FileStream open = new(ReadmePath, FileMode.Open, FileAccess.Read, FileShare.None);
 
         Assert.True(await translated.CleanUpAsync());

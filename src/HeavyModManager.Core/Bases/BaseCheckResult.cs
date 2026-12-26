@@ -1,7 +1,7 @@
-namespace HeavyModManager.Core.Games;
+namespace HeavyModManager.Core.Bases;
 
 /// <summary>
-/// The outcome of <see cref="GameRepository.CheckAsync"/> or <see cref="GameRepository.VerifyAsync"/>.
+/// The outcome of <see cref="BaseRepository.CheckAsync"/> or <see cref="BaseRepository.VerifyAsync"/>.
 /// </summary>
 public closed record BaseCheckResult;
 
