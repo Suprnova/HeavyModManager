@@ -2,6 +2,7 @@ using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace HeavyModManager.Core.Bases;
 
@@ -12,8 +13,16 @@ namespace HeavyModManager.Core.Bases;
 /// <param name="Name">The name shown to the player.</param>
 /// <param name="Disc">What the disc's header says it is.</param>
 /// <param name="Manifest">The game's files.</param>
-public sealed record Base(string Id, string Name, DiscId Disc, Manifest Manifest)
+public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest Manifest)
 {
+    [GeneratedRegex("^[a-z0-9]+-[a-z0-9]+-[a-z]+-[0-9a-f]{8}$")]
+    private static partial Regex IdPattern { get; }
+
+    /// <summary>
+    /// Checks whether text looks like a base's ID.
+    /// </summary>
+    internal static bool IsId(string text) => IdPattern.IsMatch(text);
+
     /// <summary>
     /// Creates a base, working out its ID from its files.
     /// </summary>

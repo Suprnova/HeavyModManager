@@ -1,23 +1,20 @@
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace HeavyModManager.Core.Bases;
 
 /// <summary>
 /// The bases in a data folder.
 /// </summary>
-public sealed partial class BaseRepository
+public sealed class BaseRepository
 {
     private readonly string dataFolder;
-    private readonly string readme;
-    private readonly string readmePath;
-    private readonly string recordsFolder;
     private readonly string basesFolder;
     private readonly StagingFolder staging;
     private readonly ObjectStore store;
+    private readonly BaseRecords records;
+    private readonly DataFolderReadme readme;
     private readonly Func<string, long> getFreeSpace;
 
     /// <summary>
@@ -35,17 +32,13 @@ public sealed partial class BaseRepository
         ArgumentNullException.ThrowIfNull(readme);
 
         this.dataFolder = Path.GetFullPath(dataFolder);
-        this.readme = readme.ReplaceLineEndings();
-        readmePath = Path.Combine(this.dataFolder, "README.txt");
         this.getFreeSpace = getFreeSpace;
-        recordsFolder = Path.Combine(this.dataFolder, "manifests", "bases");
         basesFolder = Path.Combine(this.dataFolder, "bases");
         staging = new(this.dataFolder);
         store = new(this.dataFolder);
+        records = new(this.dataFolder, staging);
+        this.readme = new(this.dataFolder, readme, staging);
     }
-
-    [GeneratedRegex("^[a-z0-9]+-[a-z0-9]+-[a-z]+-[0-9a-f]{8}$")]
-    private static partial Regex IdPattern { get; }
 
     /// <summary>
     /// Imports a game from a disc image or an extracted disc, waiting for any other change to the data folder to finish first.
@@ -93,7 +86,7 @@ public sealed partial class BaseRepository
         List<UnreadableBase> unreadable = [];
         foreach (string id in FindIds())
         {
-            (Base? found, UnreadableBaseReason? reason) = TryRead(id);
+            (Base? found, UnreadableBaseReason? reason) = records.TryRead(id);
             if (found is not null)
                 bases.Add(found);
             else if (reason is { } known)
@@ -125,10 +118,8 @@ public sealed partial class BaseRepository
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
                 // The record goes last, so a deletion that fails can be tried again.
-                await DeleteFolderAsync(id, TryRead(id).Base?.Manifest).ConfigureAwait(false);
-                if (File.Exists(GetRecordPath(id)))
-                    File.Delete(GetRecordPath(id));
-
+                await DeleteFolderAsync(id, records.TryRead(id).Base?.Manifest).ConfigureAwait(false);
+                records.Delete(id);
                 Sweep();
             },
             cancellationToken);
@@ -180,9 +171,7 @@ public sealed partial class BaseRepository
                 return false;
 
             staging.Clear();
-            if (File.Exists(readmePath))
-                WriteReadme();
-
+            readme.UpdateExisting();
             Sweep();
             return true;
         });
@@ -201,7 +190,7 @@ public sealed partial class BaseRepository
             async () =>
             {
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
-                (Base? found, UnreadableBaseReason? reason) = TryRead(id);
+                (Base? found, UnreadableBaseReason? reason) = records.TryRead(id);
                 if (found is null)
                     return new Unreadable(reason ?? UnreadableBaseReason.Damaged);
 
@@ -268,7 +257,7 @@ public sealed partial class BaseRepository
 
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
         Base imported = Base.Create(name, disc.Id, manifest);
-        (Base? existing, UnreadableBaseReason? reason) = Read(imported.Id);
+        (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);
         if (reason is UnreadableBaseReason.NewerFormat)
             return new NewerFormat();
 
@@ -283,7 +272,7 @@ public sealed partial class BaseRepository
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        Write(imported);
+        records.Write(imported);
         await CreateFolderAsync(imported).ConfigureAwait(false);
         return new Imported(imported);
     }
@@ -306,79 +295,23 @@ public sealed partial class BaseRepository
     private SortedSet<string> FindIds() =>
     [
         with(StringComparer.OrdinalIgnoreCase),
-        .. Directory.Exists(recordsFolder) ? Directory.GetFiles(recordsFolder, "*.json").Select(file => Path.GetFileNameWithoutExtension(file)) : [],
-        .. Directory.Exists(basesFolder) ? Directory.GetDirectories(basesFolder).Select(folder => Path.GetFileName(folder)).Where(name => IdPattern.IsMatch(name)) : [],
+        .. records.FindIds(),
+        .. Directory.Exists(basesFolder) ? Directory.GetDirectories(basesFolder).Select(folder => Path.GetFileName(folder)).Where(Base.IsId) : [],
     ];
-
-    private (Base? Base, UnreadableBaseReason? Reason) TryRead(string id)
-    {
-        try
-        {
-            return Read(id);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return (null, UnreadableBaseReason.ReadFailed);
-        }
-    }
-
-    private (Base? Base, UnreadableBaseReason? Reason) Read(string id)
-    {
-        string path = GetRecordPath(id);
-        if (!File.Exists(path))
-            return (null, UnreadableBaseReason.Missing);
-
-        // Listing doesn't take the lock, so it mustn't stop another process from replacing or deleting the record.
-        using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        try
-        {
-            if (JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecordVersion) is { FormatVersion: > BaseRecord.CurrentFormatVersion })
-                return (null, UnreadableBaseReason.NewerFormat);
-
-            file.Position = 0;
-            return JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord) is { FormatVersion: BaseRecord.CurrentFormatVersion } record && record.Base.Id == id
-                ? (record.Base, null)
-                : (null, UnreadableBaseReason.Damaged);
-        }
-        catch (JsonException)
-        {
-            return (null, UnreadableBaseReason.Damaged);
-        }
-    }
 
     // Without the records folder, the records were lost rather than deleted by the player in the app.
     private void Sweep()
     {
-        if (!Directory.Exists(recordsFolder) || Load() is not { Unreadable: [], Bases: var bases })
+        if (!records.Exist || Load() is not { Unreadable: [], Bases: var bases })
             return;
 
         store.Sweep(bases.SelectMany(found => found.Manifest.Entries.Values).Select(entry => entry.Hash).ToHashSet());
     }
 
-    private void Write(Base value)
-    {
-        string stagedPath = staging.GetNewPath();
-        try
-        {
-            using (FileStream staged = new(stagedPath, FileMode.CreateNew, FileAccess.Write))
-            {
-                JsonSerializer.Serialize(staged, new(BaseRecord.CurrentFormatVersion, value), BaseJsonContext.Default.BaseRecord);
-                staged.Flush(flushToDisk: true);
-            }
-
-            Directory.CreateDirectory(recordsFolder);
-            File.Move(stagedPath, GetRecordPath(value.Id), overwrite: true);
-        }
-        finally
-        {
-            File.Delete(stagedPath);
-        }
-    }
-
     // The base is complete without its folder, so a failure here doesn't fail the import.
     private async Task CreateFolderAsync(Base value)
     {
-        WriteReadme();
+        readme.Write();
         try
         {
             // Without hard links, the folder would be a second full copy.
@@ -387,30 +320,6 @@ public sealed partial class BaseRepository
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-        }
-    }
-
-    // With any other date, the player wrote or edited the file.
-    private void WriteReadme()
-    {
-        string stagedPath = staging.GetNewPath();
-        try
-        {
-            FileInfo file = new(readmePath);
-            if (file.Exists && (!ObjectStore.HasAppDate(file) || File.ReadAllText(readmePath) == readme))
-                return;
-
-            File.WriteAllText(stagedPath, readme);
-            ObjectStore.SetAppDate(stagedPath);
-            File.Move(stagedPath, readmePath, overwrite: true);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Nothing depends on it, and the next import or start tries again.
-        }
-        finally
-        {
-            StagingFolder.TryDelete(stagedPath);
         }
     }
 
@@ -436,8 +345,6 @@ public sealed partial class BaseRepository
     }
 
     private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
-
-    private string GetRecordPath(string id) => Path.Combine(recordsFolder, $"{id}.json");
 
     private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? FolderDisc.TryOpen(path) : GameCubeDisc.TryOpen(path);
 
