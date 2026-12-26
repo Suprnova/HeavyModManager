@@ -48,7 +48,7 @@ internal sealed partial class App : Application
 
     private static MainWindow CreateMainWindow(string dataFolder)
     {
-        MainViewModel viewModel = new(new(dataFolder, Strings.DataFolderReadme), dataFolder);
+        MainViewModel viewModel = new(new(dataFolder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), dataFolder);
         MainWindow window = new() { DataContext = viewModel };
         window.Opened += async (_, _) => await viewModel.StartAsync();
         return window;

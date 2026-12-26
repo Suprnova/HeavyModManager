@@ -9,5 +9,5 @@ internal static class DesignData
 {
     private const string DataFolder = @"C:\HeavyModManager\data";
 
-    public static MainViewModel Main { get; } = new(new(DataFolder, readme: ""), DataFolder);
+    public static MainViewModel Main { get; } = new(new(DataFolder, readme: "", DisplayNames.GetDefaultName), DataFolder);
 }

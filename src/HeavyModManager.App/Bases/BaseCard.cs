@@ -19,8 +19,8 @@ internal sealed class BaseCard
             DisplayNames.FormatSize(value.Manifest.Entries.Values.Sum(entry => entry.Size)));
 
         Id = value.Id;
-        Name = value.Name ?? game;
-        Details = Name == game ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
+        Name = value.Name;
+        Details = Name.Contains(game, StringComparison.CurrentCultureIgnoreCase) ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
         Source = value.FileName is { } fileName ? DisplayNames.Format(Strings.BasesFileName, fileName) : null;
         IsIncomplete = !isComplete;
         CanRepair = IsIncomplete;

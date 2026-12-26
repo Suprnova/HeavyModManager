@@ -22,7 +22,7 @@ public sealed class MainWindowTests : IDisposable
         string dataFolder = Path.Combine(folder.FullPath, "data");
         string disc = Path.Combine(folder.FullPath, "game.iso");
         await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
-        BaseRepository repository = new(dataFolder, "about this folder");
+        BaseRepository repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
         await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
         MainViewModel viewModel = new(repository, dataFolder);
         MainWindow window = new() { DataContext = viewModel };

@@ -21,7 +21,7 @@ public sealed class MainViewModelTests : IDisposable
     public MainViewModelTests()
     {
         string dataFolder = Path.Combine(folder.FullPath, "data");
-        repository = new(dataFolder, "about this folder");
+        repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
         viewModel = new(repository, dataFolder);
     }
 

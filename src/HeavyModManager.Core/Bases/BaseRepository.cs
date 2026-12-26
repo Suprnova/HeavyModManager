@@ -15,6 +15,7 @@ public sealed class BaseRepository
     private readonly ObjectStore store;
     private readonly BaseRecords records;
     private readonly DataFolderReadme readme;
+    private readonly Func<string?, DiscId, string> getDefaultName;
     private readonly Func<string, long> getFreeSpace;
 
     /// <summary>
@@ -22,16 +23,19 @@ public sealed class BaseRepository
     /// </summary>
     /// <param name="dataFolder">The path of the data folder.</param>
     /// <param name="readme">What <c>README.txt</c> in the data folder tells the player, in their language.</param>
-    public BaseRepository(string dataFolder, string readme)
-        : this(dataFolder, readme, GetFreeSpace)
+    /// <param name="getDefaultName">Names a new base from the title the game gives itself, which is <see langword="null"/> if it has none, and from what its disc is.</param>
+    public BaseRepository(string dataFolder, string readme, Func<string?, DiscId, string> getDefaultName)
+        : this(dataFolder, readme, getDefaultName, GetFreeSpace)
     {
     }
 
-    internal BaseRepository(string dataFolder, string readme, Func<string, long> getFreeSpace)
+    internal BaseRepository(string dataFolder, string readme, Func<string?, DiscId, string> getDefaultName, Func<string, long> getFreeSpace)
     {
         ArgumentNullException.ThrowIfNull(readme);
+        ArgumentNullException.ThrowIfNull(getDefaultName);
 
         this.dataFolder = Path.GetFullPath(dataFolder);
+        this.getDefaultName = getDefaultName;
         this.getFreeSpace = getFreeSpace;
         basesFolder = Path.Combine(this.dataFolder, "bases");
         staging = new(this.dataFolder);
@@ -278,7 +282,7 @@ public sealed class BaseRepository
         BaseCatalog catalog = Load();
         HashSet<string> damaged = [.. catalog.Unreadable.Select(found => found.Id), .. catalog.Bases.Where(found => found.Disc == disc.Id && !IsComplete(found)).Select(found => found.Id)];
 
-        string? name = await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false);
+        string name = getDefaultName(await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false), disc.Id);
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
         Base imported = Base.Create(name, disc.Id, manifest, fileName);
         (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);

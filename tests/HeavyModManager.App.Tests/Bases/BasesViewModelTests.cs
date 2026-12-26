@@ -12,12 +12,14 @@ namespace HeavyModManager.App.Tests.Bases;
 
 public sealed class BasesViewModelTests : IDisposable
 {
+    private const string DefaultName = "Battle for Bikini Bottom (GameCube, USA)";
+
     private readonly TempFolder folder = new();
     private readonly BasesViewModel bases;
     private Toast? toast;
     private DialogViewModel? dialog;
 
-    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder"), DataFolder, shown => toast = shown, shown => dialog = shown);
+    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder", DisplayNames.GetDefaultName), DataFolder, shown => toast = shown, shown => dialog = shown);
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
@@ -34,17 +36,17 @@ public sealed class BasesViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_DiscWithoutATitle_IsNamedAfterItsGame()
+    public async Task Import_DiscWithoutATitle_IsNamedAfterItsGamePlatformAndRegion()
     {
         await ImportAsync("My Game.iso", Image);
 
         BaseCard card = Assert.Single(bases.Bases!);
-        Assert.Equal(Strings.GameBfbb, card.Name);
+        Assert.Equal(DefaultName, card.Name);
         Assert.StartsWith("GameCube (USA)", card.Details, StringComparison.Ordinal);
         Assert.Contains("My Game.iso", card.Source, StringComparison.Ordinal);
         Assert.False(bases.IsEmpty);
         Assert.True(toast!.IsSuccess);
-        Assert.Contains(Strings.GameBfbb, toast.Text, StringComparison.Ordinal);
+        Assert.Contains(DefaultName, toast.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public sealed class BasesViewModelTests : IDisposable
         await ImportAsync("second.iso", Image);
 
         Assert.Contains("first.iso", Assert.Single(bases.Bases!).Source, StringComparison.Ordinal);
-        Assert.Equal($"You already have \"{Strings.GameBfbb}\".", toast!.Text);
+        Assert.Equal($"You already have \"{DefaultName}\".", toast!.Text);
     }
 
     [Fact]
@@ -133,7 +135,7 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.Contains(bases.Bases, card => card.CanRepair);
 
         await ImportAsync("copy.iso", Image, damaged);
-        Assert.Equal($"\"{Strings.GameBfbb}\" was repaired.", toast.Text);
+        Assert.Equal($"\"{DefaultName}\" was repaired.", toast.Text);
         Assert.DoesNotContain(bases.Bases, card => card.CanRepair);
     }
 

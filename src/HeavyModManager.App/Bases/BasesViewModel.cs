@@ -208,15 +208,13 @@ internal sealed partial class BasesViewModel(
     private static Toast Describe(ImportResult result, BaseCard? repairs) => result switch
     {
         Imported imported when repairs is not null && repairs.Id != imported.Base.Id => new(DisplayNames.Format(Strings.ImportNotTheRepair, repairs.Name), ToastKind.Info),
-        Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, GetName(imported.Base)), ToastKind.Success),
-        Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, GetName(repaired.Base)), ToastKind.Success),
-        AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, GetName(existing.Base)), ToastKind.Info),
+        Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, imported.Base.Name), ToastKind.Success),
+        Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, repaired.Base.Name), ToastKind.Success),
+        AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, existing.Base.Name), ToastKind.Info),
         UnsupportedFormat => new(Strings.ImportUnsupportedFormat, ToastKind.Error),
         NotAGame => new(Strings.ImportNotAGame, ToastKind.Error),
         Damaged => new(Strings.ImportDamaged, ToastKind.Error),
         NewerFormat => new(Strings.ImportNewerFormat, ToastKind.Error),
         NotEnoughSpace space => new(DisplayNames.Format(Strings.ImportNotEnoughSpace, DisplayNames.FormatSize(space.MissingBytes)), ToastKind.Error),
     };
-
-    private static string GetName(Base value) => value.Name ?? DisplayNames.GetName(value.Disc.Game);
 }

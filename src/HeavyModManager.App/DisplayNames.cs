@@ -43,6 +43,14 @@ internal static class DisplayNames
         _ => throw new ArgumentOutOfRangeException(nameof(region)),
     };
 
+    /// <summary>
+    /// Names a base that the player hasn't named.
+    /// </summary>
+    /// <param name="title">The title the game gives itself, if it has one.</param>
+    /// <param name="disc">What the game's disc is.</param>
+    public static string GetDefaultName(string? title, DiscId disc) =>
+        Format(Strings.BaseDefaultName, title ?? GetName(disc.Game), GetName(disc.Platform), GetName(disc.Region));
+
     public static string Explain(UnreadableBaseReason reason) => reason switch
     {
         UnreadableBaseReason.Missing => Strings.UnreadableBaseMissing,

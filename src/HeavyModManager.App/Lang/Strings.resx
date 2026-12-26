@@ -237,6 +237,9 @@
   <data name="RegionSpain" xml:space="preserve">
     <value>Spain</value>
   </data>
+  <data name="BaseDefaultName" xml:space="preserve">
+    <value>{0} ({1}, {2})</value>
+  </data>
   <data name="SizeGigabytes" xml:space="preserve">
     <value>{0:N2} GB</value>
   </data>

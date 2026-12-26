@@ -17,7 +17,7 @@ public sealed class BaseRepositoryTests : IDisposable
     public BaseRepositoryTests()
     {
         store = new(DataFolder);
-        repository = new(DataFolder, "about this folder\n");
+        repository = new(DataFolder, "about this folder\n", GetName);
     }
 
     private static GameCubeImage OtherImage => new(("boot.HIP", [9, 9, 9], 0), ("b1", null, 4), ("b101.HIP", [4, 5], 0));
@@ -35,7 +35,7 @@ public sealed class BaseRepositoryTests : IDisposable
     {
         Base imported = await ImportNewAsync(image);
 
-        Assert.Null(imported.Name);
+        Assert.Equal("Bfbb (Usa)", imported.Name);
         Assert.Equal("game.iso", imported.FileName);
         Assert.Equal(new(Game.Bfbb, Platform.GameCube, Region.Usa, 0, "GQPE78"), imported.Disc);
         Assert.Equal($"bfbb-gc-usa-{imported.Manifest.Identity.ToString()[..8]}", imported.Id);
@@ -95,8 +95,8 @@ public sealed class BaseRepositoryTests : IDisposable
 
         Base imported = await ImportNewAsync(new(("opening.bnr", banner, 0)));
 
-        Assert.Equal("Battle for Bikini Bottom", imported.Name);
-        Assert.Equal("Battle for Bikini Bottom", Assert.Single(repository.Load().Bases).Name);
+        Assert.Equal("Battle for Bikini Bottom (Usa)", imported.Name);
+        Assert.Equal("Battle for Bikini Bottom (Usa)", Assert.Single(repository.Load().Bases).Name);
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class BaseRepositoryTests : IDisposable
     {
         long total = (await ImportNewAsync(image)).Manifest.Entries.Values.Sum(entry => entry.Size);
         string data = Path.Combine(folder.FullPath, "full");
-        BaseRepository full = new(data, "", _ => total - 5);
+        BaseRepository full = new(data, "", GetName, _ => total - 5);
 
         ImportResult result = await full.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
 
@@ -320,7 +320,7 @@ public sealed class BaseRepositoryTests : IDisposable
 
         foreach (string text in new[] { "lipu ni li toki e poki ni", "pri ĉi tiu dosierujo" })
         {
-            BaseRepository translated = new(DataFolder, text);
+            BaseRepository translated = new(DataFolder, text, GetName);
             await translated.ImportAsync(DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(text, await File.ReadAllTextAsync(ReadmePath, TestContext.Current.CancellationToken));
@@ -642,7 +642,7 @@ public sealed class BaseRepositoryTests : IDisposable
     public async Task CleanUpAsync_ReadmeInAnotherLanguage_IsReplaced()
     {
         await ImportNewAsync(image);
-        BaseRepository translated = new(DataFolder, "lipu ni li toki e poki ni");
+        BaseRepository translated = new(DataFolder, "lipu ni li toki e poki ni", GetName);
 
         await translated.CleanUpAsync();
 
@@ -656,7 +656,7 @@ public sealed class BaseRepositoryTests : IDisposable
     {
         await ImportNewAsync(image);
         File.SetLastWriteTimeUtc(ReadmePath, File.GetLastWriteTimeUtc(ReadmePath).AddHours(hours));
-        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo", GetName);
 
         await translated.CleanUpAsync();
 
@@ -707,7 +707,7 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows stops a file in use from being replaced.");
         Base imported = await ImportNewAsync(image);
         await store.AddAsync(new MemoryStream([7, 7, 7]), TestContext.Current.CancellationToken);
-        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo");
+        BaseRepository translated = new(DataFolder, "pri ĉi tiu dosierujo", GetName);
         using FileStream open = new(ReadmePath, FileMode.Open, FileAccess.Read, FileShare.None);
 
         Assert.True(await translated.CleanUpAsync());
@@ -806,6 +806,8 @@ public sealed class BaseRepositoryTests : IDisposable
 
         Assert.Equal(prefix + "e3b0c442", Base.Create("name", new(game, platform, region, 0, "ID"), manifest).Id);
     }
+
+    private static string GetName(string? title, DiscId disc) => $"{title ?? disc.Game.ToString()} ({disc.Region})";
 
     private async Task<Base> ImportNewAsync(GameCubeImage disc, string name = "game.iso", IProgress<FileProgress>? progress = null) =>
         Assert.IsType<Imported>(await ImportAsync(disc, name, progress)).Base;

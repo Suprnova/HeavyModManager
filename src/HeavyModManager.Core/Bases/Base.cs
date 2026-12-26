@@ -10,11 +10,11 @@ namespace HeavyModManager.Core.Bases;
 /// A complete game that mods can be applied to.
 /// </summary>
 /// <param name="Id">The ID, which is the same for the same files on every machine, such as <c>bfbb-gc-usa-3f9a12cd</c>.</param>
-/// <param name="Name">The title the game gives itself, or <see langword="null"/> if it has none. A modded game often keeps the original's.</param>
+/// <param name="Name">The name shown to the player.</param>
 /// <param name="Disc">What the disc's header says it is.</param>
 /// <param name="Manifest">The game's files.</param>
 /// <param name="FileName">The name of the image or folder it was imported from, or <see langword="null"/> if that isn't known.</param>
-public sealed partial record Base(string Id, string? Name, DiscId Disc, Manifest Manifest, string? FileName = null)
+public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest Manifest, string? FileName = null)
 {
     [GeneratedRegex("^[a-z0-9]+-[a-z0-9]+-[a-z]+-[0-9a-f]{8}$")]
     private static partial Regex IdPattern { get; }
@@ -27,13 +27,13 @@ public sealed partial record Base(string Id, string? Name, DiscId Disc, Manifest
     /// <summary>
     /// Creates a base, working out its ID from its files.
     /// </summary>
-    /// <param name="name">The title the game gives itself, if it has one.</param>
+    /// <param name="name">The name shown to the player.</param>
     /// <param name="disc">What the disc's header says it is.</param>
     /// <param name="manifest">The game's files.</param>
     /// <param name="fileName">The name of the image or folder it's imported from.</param>
     /// <returns>The base.</returns>
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "IDs are lower case.")]
-    internal static Base Create(string? name, DiscId disc, Manifest manifest, string? fileName = null)
+    internal static Base Create(string name, DiscId disc, Manifest manifest, string? fileName = null)
     {
         string platform = disc.Platform switch
         {
