@@ -35,7 +35,8 @@ public sealed class BaseRepositoryTests : IDisposable
     {
         Base imported = await ImportNewAsync(image);
 
-        Assert.Equal("game", imported.Name);
+        Assert.Null(imported.Name);
+        Assert.Equal("game.iso", imported.FileName);
         Assert.Equal(new(Game.Bfbb, Platform.GameCube, Region.Usa, 0, "GQPE78"), imported.Disc);
         Assert.Equal($"bfbb-gc-usa-{imported.Manifest.Identity.ToString()[..8]}", imported.Id);
         Assert.Equal(7, imported.Manifest.Entries.Count);
@@ -53,7 +54,7 @@ public sealed class BaseRepositoryTests : IDisposable
         ImportResult result = await ImportAsync(image, "second.iso");
 
         Base existing = Assert.IsType<AlreadyImported>(result).Base;
-        Assert.Equal((first.Id, "first", first.Disc, first.Manifest.Identity), (existing.Id, existing.Name, existing.Disc, existing.Manifest.Identity));
+        Assert.Equal((first.Id, "first.iso", first.Disc, first.Manifest.Identity), (existing.Id, existing.FileName, existing.Disc, existing.Manifest.Identity));
     }
 
     [Fact]
@@ -83,6 +84,19 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.Equal(retail.Disc, modded.Disc);
         Assert.NotEqual(retail.Id, modded.Id);
         Assert.Equal(retail.Manifest.Entries.Count + 1, StoredObjects().Length);
+    }
+
+    [Fact]
+    public async Task ImportAsync_DiscWithABanner_IsNamedAfterIt()
+    {
+        byte[] banner = new byte[0x1960];
+        "BNR1"u8.CopyTo(banner);
+        "Battle for\nBikini Bottom"u8.CopyTo(banner.AsSpan(0x1860));
+
+        Base imported = await ImportNewAsync(new(("opening.bnr", banner, 0)));
+
+        Assert.Equal("Battle for Bikini Bottom", imported.Name);
+        Assert.Equal("Battle for Bikini Bottom", Assert.Single(repository.Load().Bases).Name);
     }
 
     [Fact]

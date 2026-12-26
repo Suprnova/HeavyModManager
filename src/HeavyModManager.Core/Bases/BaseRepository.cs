@@ -64,7 +64,7 @@ public sealed class BaseRepository
                     {
                         null => new UnsupportedFormat(),
                         { Id.Game: Game.Unknown } => new NotAGame(),
-                        _ => await ImportAsync(disc, GetName(path), progress, cancellationToken).ConfigureAwait(false),
+                        _ => await ImportAsync(disc, GetFileName(path), progress, cancellationToken).ConfigureAwait(false),
                     };
                 }
                 catch (InvalidDataException)
@@ -243,7 +243,7 @@ public sealed class BaseRepository
         return false;
     }
 
-    private async Task<ImportResult> ImportAsync(IDisc disc, string name, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    private async Task<ImportResult> ImportAsync(IDisc disc, string fileName, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         // Checks every path before anything is stored. The hashes aren't known yet.
         _ = new Manifest(disc.Files.Select(file => KeyValuePair.Create(file.Path, new ManifestEntry(default, file.Size))));
@@ -255,8 +255,9 @@ public sealed class BaseRepository
         if (missing > 0)
             return new NotEnoughSpace(missing);
 
+        string? name = await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false);
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
-        Base imported = Base.Create(name, disc.Id, manifest);
+        Base imported = Base.Create(name, disc.Id, manifest, fileName);
         (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);
         if (reason is UnreadableBaseReason.NewerFormat)
             return new NewerFormat();
@@ -275,6 +276,17 @@ public sealed class BaseRepository
         records.Write(imported);
         await CreateFolderAsync(imported).ConfigureAwait(false);
         return new Imported(imported);
+    }
+
+    private static async Task<string?> ReadTitleAsync(IDisc disc, CancellationToken cancellationToken)
+    {
+        if (disc.Files.FirstOrDefault(file => file.Path.Equals(GameCubeBanner.Path, StringComparison.OrdinalIgnoreCase)) is not { Size: >= GameCubeBanner.Size } file)
+            return null;
+
+        byte[] banner = new byte[GameCubeBanner.Size];
+        using Stream contents = file.OpenRead();
+        await contents.ReadExactlyAsync(banner, cancellationToken).ConfigureAwait(false);
+        return GameCubeBanner.ReadTitle(banner, disc.Id.Region);
     }
 
     private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
@@ -348,7 +360,7 @@ public sealed class BaseRepository
 
     private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? FolderDisc.TryOpen(path) : GameCubeDisc.TryOpen(path);
 
-    private static string GetName(string path) => Directory.Exists(path) ? new DirectoryInfo(path).Name : Path.GetFileNameWithoutExtension(path);
+    private static string GetFileName(string path) => Directory.Exists(path) ? new DirectoryInfo(path).Name : Path.GetFileName(path);
 
     // Windows can't look up a network share this way. Running out of space there fails the import instead.
     private static long GetFreeSpace(string folder) =>
