@@ -319,6 +319,9 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesMore" xml:space="preserve">
     <value>More actions</value>
   </data>
+  <data name="BasesVerify" xml:space="preserve">
+    <value>Verify files</value>
+  </data>
   <data name="RenameBaseTitle" xml:space="preserve">
     <value>Rename game</value>
   </data>
@@ -375,5 +378,35 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="ImportAlreadyQueued" xml:space="preserve">
     <value>"{0}" is already being imported.</value>
+  </data>
+  <data name="VerifyRunning" xml:space="preserve">
+    <value>Verifying</value>
+  </data>
+  <data name="VerifyProblem" xml:space="preserve">
+    <value>Problem found</value>
+  </data>
+  <data name="VerifyProblemToast" xml:space="preserve">
+    <value>"{0}" has a problem.</value>
+  </data>
+  <data name="VerifyAlreadyQueued" xml:space="preserve">
+    <value>"{0}" is already being verified.</value>
+  </data>
+  <data name="VerifyCancelled" xml:space="preserve">
+    <value>The check was cancelled.</value>
+  </data>
+  <data name="VerifyFailed" xml:space="preserve">
+    <value>The check failed. {0}</value>
+  </data>
+  <data name="VerifySucceeded" xml:space="preserve">
+    <value>"{0}" has no problems.</value>
+  </data>
+  <data name="CheckLostFiles" xml:space="preserve">
+    <value>"{0}" has missing or damaged files. Repair it with a copy of its disc.</value>
+  </data>
+  <data name="CheckRecoveredFiles" xml:space="preserve">
+    <value>"{0}" was fixed. The files you had changed are now in the "recovered" folder.</value>
+  </data>
+  <data name="CheckFolderDeleted" xml:space="preserve">
+    <value>The folder of "{0}" is missing.</value>
   </data>
 </root>

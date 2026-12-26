@@ -652,7 +652,7 @@ public sealed class BaseRepositoryTests : IDisposable
         Base imported = await ImportNewAsync(image);
         List<FileProgress> reports = [];
 
-        await repository.VerifyAsync(imported.Id, new InlineProgress(reports.Add), TestContext.Current.CancellationToken);
+        await repository.VerifyAsync(imported.Id, progress: new InlineProgress(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, reports[0].CompletedBytes);
         Assert.Equal(reports[^1].TotalBytes, reports[^1].CompletedBytes);

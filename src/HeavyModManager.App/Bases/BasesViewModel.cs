@@ -110,6 +110,21 @@ internal sealed partial class BasesViewModel(
         return StartQueueAsync();
     }
 
+    /// <summary>
+    /// Checks every file of a base after the jobs that are already waiting.
+    /// </summary>
+    /// <returns>A task that completes when every job is done.</returns>
+    public Task VerifyAsync(BaseCard card)
+    {
+        showToast(null);
+        Enqueue(new VerifyViewModel(card));
+        return StartQueueAsync();
+    }
+
+    // Not an async command, because that would be disabled while the queue runs.
+    [RelayCommand]
+    private void Verify(BaseCard card) => _ = VerifyAsync(card);
+
     private void Enqueue(JobViewModel job)
     {
         if (Jobs.FirstOrDefault(job.IsSame) is { } same)

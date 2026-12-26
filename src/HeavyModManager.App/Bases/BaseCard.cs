@@ -1,4 +1,5 @@
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 
 namespace HeavyModManager.App.Bases;
@@ -78,4 +79,17 @@ internal sealed class BaseCard
     /// Whether importing the same disc again would fix it.
     /// </summary>
     public bool CanRepair { get; }
+
+    /// <summary>
+    /// Says what a check of the base found and did.
+    /// </summary>
+    /// <returns>What to tell the player, or <see langword="null"/> if nothing was wrong.</returns>
+    public Toast? DescribeProblem(BaseCheckResult result) => result switch
+    {
+        Checked { LostFiles.Count: > 0 } => new(DisplayNames.Format(Strings.CheckLostFiles, Name), ToastKind.Error),
+        Checked { RecoveredFiles.Count: > 0 } => new(DisplayNames.Format(Strings.CheckRecoveredFiles, Name), ToastKind.Info),
+        Checked => null,
+        FolderDeleted => new(DisplayNames.Format(Strings.CheckFolderDeleted, Name), ToastKind.Error),
+        Unreadable unreadable => new(DisplayNames.Explain(unreadable.Reason), ToastKind.Error),
+    };
 }

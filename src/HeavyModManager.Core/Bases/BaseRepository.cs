@@ -200,11 +200,12 @@ public sealed class BaseRepository
     /// Checks a base by reading all of its files, and repairs what it can. This also finds damage that <see cref="CheckAsync(string, bool, CancellationToken)"/> can't.
     /// </summary>
     /// <param name="id">The ID of the base.</param>
+    /// <param name="restoreFolder">Whether to make the base's folder again if all of it is gone, instead of returning <see cref="FolderDeleted"/>.</param>
     /// <param name="progress">Told about progress at most once per percent.</param>
     /// <param name="cancellationToken">Cancels the check. Repairs already made are kept.</param>
     /// <inheritdoc cref="CheckAsync(string, bool, CancellationToken)"/>
-    public Task<BaseCheckResult> VerifyAsync(string id, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        CheckAsync(id, restoreFolder: false, isThorough: true, progress, cancellationToken);
+    public Task<BaseCheckResult> VerifyAsync(string id, bool restoreFolder = false, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        CheckAsync(id, restoreFolder, isThorough: true, progress, cancellationToken);
 
     /// <summary>
     /// Deletes what crashed or cancelled operations left behind, unless the data folder is being changed. Meant for when the app starts.

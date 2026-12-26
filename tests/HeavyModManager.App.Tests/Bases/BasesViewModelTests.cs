@@ -7,6 +7,7 @@ using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests;
 using HeavyModManager.Core.Tests.Discs;
+using System.Security.Cryptography;
 
 namespace HeavyModManager.App.Tests.Bases;
 
@@ -214,6 +215,67 @@ public sealed class BasesViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Verify_IntactBase_SaysSo()
+    {
+        await ImportAsync("game.iso", Image);
+
+        await bases.VerifyAsync(bases.Bases![0]);
+
+        Assert.Equal($"\"{DefaultName}\" has no problems.", toast!.Text);
+        Assert.Empty(bases.Jobs);
+    }
+
+    [Fact]
+    public async Task Verify_DamagedFile_OffersARepair()
+    {
+        await ImportAsync("game.iso", Image);
+        await DamageAsync();
+        await bases.LoadAsync();
+        Assert.False(bases.Bases![0].CanRepair);
+
+        await bases.VerifyAsync(bases.Bases[0]);
+
+        Assert.True(toast!.IsError);
+        Assert.True(bases.Bases[0].CanRepair);
+    }
+
+    [Fact]
+    public async Task Verify_DeletedFolder_RestoresIt()
+    {
+        await ImportAsync("game.iso", Image);
+        string files = Path.Combine(DataFolder, "bases", bases.Bases![0].Id);
+        Directory.Move(files, Path.Combine(folder.FullPath, "deleted"));
+
+        await bases.VerifyAsync(bases.Bases[0]);
+
+        Assert.True(toast!.IsSuccess);
+        Assert.True(File.Exists(Path.Combine(files, "files", "boot.HIP")));
+    }
+
+    [AvaloniaFact]
+    public async Task Verify_WhileAnotherJobRuns_WaitsOnceForItsTurn()
+    {
+        await ImportAsync("game.iso", Image);
+        Task jobs;
+        using (await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken))
+        {
+            jobs = bases.ImportAsync([await WriteAsync("other.iso", OtherImage)]);
+            await WaitForAsync(() => bases.IsBusy);
+            Assert.False(bases.RemoveCommand.CanExecute(bases.Bases![0]));
+
+            bases.VerifyCommand.Execute(bases.Bases[0]);
+            bases.VerifyCommand.Execute(bases.Bases[0]);
+
+            Assert.Equal([Strings.ImportRunning, Strings.JobWaiting], bases.Jobs.Select(job => job.Status));
+            Assert.Contains("already being verified", toast!.Text, StringComparison.Ordinal);
+        }
+
+        await jobs;
+        Assert.Empty(bases.Jobs);
+        Assert.Contains("no problems", toast.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task LoadAsync_BasesThatShareFiles_ShowsHowMuch()
     {
         const int megabyte = 1024 * 1024;
@@ -254,6 +316,17 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.True(bases.IsEmpty);
         Assert.True(toast!.IsSuccess);
         Assert.True(File.Exists(Path.Combine(folder.FullPath, "game.iso")));
+    }
+
+    // The same size, so only reading the file finds it.
+    private async Task DamageAsync()
+    {
+        string stored = new ObjectStore(DataFolder).GetPath(new(SHA256.HashData([1, 2, 3])));
+        foreach (string file in new[] { stored, Path.Combine(DataFolder, "bases", bases.Bases![0].Id, "files", "boot.HIP") })
+        {
+            File.Delete(file);
+            await File.WriteAllBytesAsync(file, [9, 9, 9], TestContext.Current.CancellationToken);
+        }
     }
 
     private async Task LoseFilesAsync()

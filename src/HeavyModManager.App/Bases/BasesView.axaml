@@ -123,6 +123,10 @@
                                                 ToolTip.Tip="{x:Static lang:Strings.BasesMore}">
                                             <Button.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{x:Static lang:Strings.BasesVerify}"
+                                                              IsVisible="{Binding IsReadable}"
+                                                              Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).VerifyCommand}"
+                                                              CommandParameter="{Binding}" />
                                                     <MenuItem Header="{x:Static lang:Strings.BasesRename}"
                                                               IsVisible="{Binding IsReadable}"
                                                               Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RenameCommand}"
