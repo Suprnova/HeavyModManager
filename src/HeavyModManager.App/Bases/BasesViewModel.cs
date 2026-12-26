@@ -5,6 +5,7 @@ using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
+using System.Collections.ObjectModel;
 
 namespace HeavyModManager.App.Bases;
 
@@ -14,6 +15,10 @@ namespace HeavyModManager.App.Bases;
 internal sealed partial class BasesViewModel(
     BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog) : ObservableObject
 {
+    private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
+
+    private Task queue = Task.CompletedTask;
+
     public string DataFolder { get; } = dataFolder;
 
     /// <summary>
@@ -41,10 +46,15 @@ internal sealed partial class BasesViewModel(
     public partial string? LoadError { get; private set; }
 
     /// <summary>
-    /// The import that's running, or <see langword="null"/> if there is none.
+    /// The imports that are running, waiting or failed, in the order they were added. They run one at a time.
+    /// </summary>
+    public ObservableCollection<ImportViewModel> Imports { get; } = [];
+
+    /// <summary>
+    /// Whether imports are running, except for one that has only just started.
     /// </summary>
     [ObservableProperty]
-    public partial ImportViewModel? Import { get; private set; }
+    public partial bool IsImporting { get; private set; }
 
     public async Task LoadAsync()
     {
@@ -69,30 +79,93 @@ internal sealed partial class BasesViewModel(
     }
 
     /// <summary>
-    /// Imports a game, unless another import is running.
+    /// Imports games after the ones that are already waiting. A file that's already in the queue isn't added again.
     /// </summary>
-    /// <param name="source">The path of the disc image, or of the extracted folder.</param>
-    /// <param name="repairs">The base the player wants to repair with it, if any.</param>
-    public async Task ImportAsync(string source, BaseCard? repairs = null)
+    /// <param name="sources">The paths of the disc images, or of the extracted folders.</param>
+    /// <param name="repairs">The base the player wants to repair with them, if any.</param>
+    /// <returns>A task that completes when every import is done.</returns>
+    public Task ImportAsync(IEnumerable<string> sources, BaseCard? repairs = null)
     {
-        if (Import is not null)
-            return;
-
         showToast(null);
-        using ImportViewModel import = Import = new(source, repairs);
-        Toast outcome = await RunAsync(import);
-        Import = null;
-        showToast(outcome);
+        foreach (string source in sources)
+            Enqueue(source, repairs);
+
+        return queue.IsCompleted ? queue = RunQueueAsync() : queue;
     }
 
+    private void Enqueue(string source, BaseCard? repairs)
+    {
+        if (Imports.FirstOrDefault(other => other.IsFrom(source)) is { } same)
+        {
+            if (same.Error is null)
+            {
+                showToast(new(DisplayNames.Format(Strings.ImportAlreadyQueued, same.Name), ToastKind.Info));
+                return;
+            }
+
+            Imports.Remove(same);
+        }
+
+        Imports.Add(new(source, repairs) { IsShown = Imports.Count > 0 });
+    }
+
+    /// <summary>
+    /// Stops an import, or takes it off the page if it isn't running.
+    /// </summary>
     [RelayCommand]
-    private void CancelImport() => Import?.Cancel();
+    private void CloseImport(ImportViewModel import)
+    {
+        if (import.IsRunning)
+        {
+            import.Cancel();
+            return;
+        }
+
+        Imports.Remove(import);
+        import.Dispose();
+    }
+
+    private async Task RunQueueAsync()
+    {
+        bool isBatch = false;
+        try
+        {
+            while (Imports.FirstOrDefault(import => import.Error is null) is { } next)
+            {
+                Toast outcome = await RunAsync(next);
+                isBatch |= Imports.Count > 1;
+
+                // The player may have left a batch to itself, so what went wrong stays on the page.
+                if (outcome.IsError && isBatch)
+                {
+                    next.Fail(outcome.Text);
+                    outcome = new(DisplayNames.Format(Strings.ImportNotDoneFile, next.Name), ToastKind.Error);
+                }
+                else
+                {
+                    Imports.Remove(next);
+                }
+
+                next.Dispose();
+                showToast(outcome);
+            }
+        }
+        finally
+        {
+            IsImporting = false;
+        }
+    }
 
     private async Task<Toast> RunAsync(ImportViewModel import)
     {
         try
         {
-            ImportResult result = await import.RunAsync(repository);
+            Task<ImportResult> running = import.RunAsync(repository);
+            await Task.WhenAny(running, Task.Delay(showDelay, CancellationToken.None));
+            if (!running.IsCompleted)
+                import.IsShown = IsImporting = true;
+
+            ImportResult result = await running;
             await LoadAsync();
             return Describe(result, import.Repairs);
         }
@@ -134,7 +207,7 @@ internal sealed partial class BasesViewModel(
 
     private static Toast Describe(ImportResult result, BaseCard? repairs) => result switch
     {
-        Imported imported when repairs is not null && repairs.Id != imported.Base.Id => new(DisplayNames.Format(Strings.ImportNotTheRepair, repairs.Name), ToastKind.Error),
+        Imported imported when repairs is not null && repairs.Id != imported.Base.Id => new(DisplayNames.Format(Strings.ImportNotTheRepair, repairs.Name), ToastKind.Info),
         Imported imported => new(DisplayNames.Format(Strings.ImportSucceeded, GetName(imported.Base)), ToastKind.Success),
         Repaired repaired => new(DisplayNames.Format(Strings.ImportRepaired, GetName(repaired.Base)), ToastKind.Success),
         AlreadyImported existing => new(DisplayNames.Format(Strings.ImportAlreadyImported, GetName(existing.Base)), ToastKind.Info),

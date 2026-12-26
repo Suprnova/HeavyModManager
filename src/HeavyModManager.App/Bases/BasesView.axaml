@@ -21,8 +21,7 @@
                 <StackPanel DockPanel.Dock="Right"
                             Orientation="Horizontal"
                             Spacing="8"
-                            VerticalAlignment="Center"
-                            IsEnabled="{Binding !Import.IsShown, FallbackValue=True}">
+                            VerticalAlignment="Center">
                     <Button Theme="{StaticResource FilledButton}" Content="{x:Static lang:Strings.BasesImportImage}" Click="ImportImage" />
                     <Button Theme="{StaticResource TonalButton}" Content="{x:Static lang:Strings.BasesImportFolder}" Click="ImportFolder" />
                 </StackPanel>
@@ -36,37 +35,55 @@
 
         <ScrollViewer>
             <StackPanel Margin="28" MaxWidth="840" Spacing="16">
-                <Border Classes="card"
-                        x:DataType="bases:ImportViewModel"
-                        DataContext="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).Import}"
-                        IsVisible="{Binding IsShown, FallbackValue=False}">
-                    <StackPanel Spacing="16">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right"
-                                    Margin="16,0,0,0"
-                                    Theme="{StaticResource TonalButton}"
-                                    Content="{x:Static lang:Strings.ImportCancel}"
-                                    Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).CancelImportCommand}" />
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Classes="caption muted" Text="{x:Static lang:Strings.ImportRunning}" />
-                                <TextBlock Classes="title" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
-                            </StackPanel>
-                        </DockPanel>
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right"
-                                       Classes="caption muted"
-                                       MinWidth="80"
-                                       TextAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding Speed}" />
-                            <ProgressBar Maximum="1"
-                                         VerticalAlignment="Center"
-                                         AutomationProperties.Name="{x:Static lang:Strings.ImportRunning}"
-                                         IsIndeterminate="{Binding IsWaiting}"
-                                         Value="{Binding Progress, TargetNullValue=0}" />
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
+                <ItemsControl Classes="imports"
+                              ItemsSource="{Binding Imports}"
+                              ItemsPanel="{StaticResource CardsPanel}"
+                              IsVisible="{Binding !!Imports.Count}">
+                    <ItemsControl.Styles>
+                        <Style Selector="ItemsControl.imports > ContentPresenter" x:DataType="bases:ImportViewModel">
+                            <Setter Property="IsVisible" Value="{Binding IsShown}" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="bases:ImportViewModel">
+                            <Border Classes="card" Padding="24">
+                                <StackPanel Spacing="16">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right"
+                                                Margin="16,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Theme="{StaticResource TonalButton}"
+                                                Content="{Binding CloseLabel}"
+                                                Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).CloseImportCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Classes="caption muted" Text="{Binding Status}" />
+                                            <TextBlock Classes="title" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                                            <TextBlock Classes="body"
+                                                       Margin="0,4,0,0"
+                                                       TextWrapping="Wrap"
+                                                       Text="{Binding Error}"
+                                                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel IsVisible="{Binding IsRunning}">
+                                        <TextBlock DockPanel.Dock="Right"
+                                                   Classes="caption muted"
+                                                   MinWidth="80"
+                                                   TextAlignment="Right"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Speed}" />
+                                        <ProgressBar Maximum="1"
+                                                     VerticalAlignment="Center"
+                                                     AutomationProperties.Name="{x:Static lang:Strings.ImportRunning}"
+                                                     IsIndeterminate="{Binding IsIndeterminate}"
+                                                     Value="{Binding Progress, TargetNullValue=0}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <Border Classes="inset" Background="{DynamicResource ErrorContainerBrush}" IsVisible="{Binding LoadError, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <SelectableTextBlock Classes="body"
@@ -94,13 +111,13 @@
                                                 Margin="16,0,0,0"
                                                 Orientation="Horizontal"
                                                 Spacing="8"
-                                                VerticalAlignment="Center"
-                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).Import.IsShown, FallbackValue=True}">
+                                                VerticalAlignment="Center">
                                         <Button Theme="{StaticResource FilledButton}"
                                                 Content="{x:Static lang:Strings.BasesRepair}"
                                                 IsVisible="{Binding CanRepair}"
                                                 Click="Repair" />
                                         <Button Theme="{StaticResource TonalButton}"
+                                                IsEnabled="{Binding !$parent[UserControl].((bases:BasesViewModel)DataContext).IsImporting}"
                                                 Content="{x:Static lang:Strings.BasesRemove}"
                                                 Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).RemoveCommand}"
                                                 CommandParameter="{Binding}" />

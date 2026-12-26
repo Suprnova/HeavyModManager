@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
@@ -61,7 +62,8 @@ public sealed class BasesViewModelTests : IDisposable
     public async Task Import_FileThatIsNotADisc_ExplainsWhatIsSupported()
     {
         bool shown = false;
-        bases.PropertyChanged += (_, _) => bases.Import?.PropertyChanged += (_, e) => shown |= bases.Import is { IsShown: true };
+        bases.Imports.CollectionChanged += (_, _) => shown |= bases.Imports.Any(import => import.IsShown);
+        bases.PropertyChanged += (_, _) => shown |= bases.IsImporting;
 
         await ImportAsync("notes.iso", [1, 2, 3]);
 
@@ -74,7 +76,7 @@ public sealed class BasesViewModelTests : IDisposable
     [Fact]
     public async Task Import_MissingFile_ShowsTheError()
     {
-        await bases.ImportAsync(Path.Combine(folder.FullPath, "gone.iso"));
+        await bases.ImportAsync([Path.Combine(folder.FullPath, "gone.iso")]);
 
         Assert.True(toast!.IsError);
         Assert.Null(bases.Bases);
@@ -88,14 +90,15 @@ public sealed class BasesViewModelTests : IDisposable
         {
             string path = Path.Combine(folder.FullPath, "game.iso");
             await File.WriteAllBytesAsync(path, Image, TestContext.Current.CancellationToken);
-            import = bases.ImportAsync(path);
-            await WaitForAsync(() => bases.Import is { IsShown: true });
+            import = bases.ImportAsync([path]);
+            await WaitForAsync(() => bases.IsImporting);
 
-            bases.CancelImportCommand.Execute(null);
+            bases.CloseImportCommand.Execute(bases.Imports[0]);
             await import;
         }
 
-        Assert.Null(bases.Import);
+        Assert.Empty(bases.Imports);
+        Assert.False(bases.IsImporting);
         await bases.LoadAsync();
         Assert.Equal(Strings.ImportCancelled, toast!.Text);
         Assert.True(bases.IsEmpty);
@@ -125,13 +128,65 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.True(damaged.IsIncomplete);
 
         await ImportAsync("other.iso", OtherImage, damaged);
-        Assert.True(toast!.IsError);
+        Assert.Contains("different copy", toast!.Text, StringComparison.Ordinal);
         Assert.Equal(2, bases.Bases!.Count);
         Assert.Contains(bases.Bases, card => card.CanRepair);
 
         await ImportAsync("copy.iso", Image, damaged);
         Assert.Equal($"\"{Strings.GameBfbb}\" was repaired.", toast.Text);
         Assert.DoesNotContain(bases.Bases, card => card.CanRepair);
+    }
+
+    [AvaloniaFact]
+    public async Task Import_SeveralFiles_RunsThemInOrderAndKeepsWhatFailed()
+    {
+        string[] sources = [await WriteAsync("first.iso", Image), await WriteAsync("notes.iso", [1, 2, 3]), await WriteAsync("second.iso", OtherImage)];
+
+        await bases.ImportAsync(sources);
+
+        Assert.Equal(2, bases.Bases!.Count);
+        ImportViewModel failed = Assert.Single(bases.Imports);
+        Assert.Equal(("notes.iso", Strings.ImportUnsupportedFormat, true), (failed.Name, failed.Error, failed.IsShown));
+        Assert.False(bases.IsImporting);
+
+        bases.CloseImportCommand.Execute(failed);
+        Assert.Empty(bases.Imports);
+    }
+
+    [AvaloniaFact]
+    public async Task Import_WhileAnotherRuns_WaitsAndCanBeCancelledAlone()
+    {
+        string first = await WriteAsync("first.iso", Image), second = await WriteAsync("second.iso", OtherImage);
+        Task imports;
+        using (await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken))
+        {
+            imports = bases.ImportAsync([first]);
+            _ = bases.ImportAsync([second]);
+            Assert.Equal([true, false], bases.Imports.Select(import => import.IsRunning));
+
+            _ = bases.ImportAsync([Path.Combine(folder.FullPath, ".", "first.iso")]);
+            Assert.Equal(2, bases.Imports.Count);
+            Assert.Contains("already being imported", toast!.Text, StringComparison.Ordinal);
+
+            bases.CloseImportCommand.Execute(bases.Imports[1]);
+        }
+
+        await imports;
+        Assert.Contains("first.iso", Assert.Single(bases.Bases!).Source, StringComparison.Ordinal);
+        Assert.Empty(bases.Imports);
+    }
+
+    [AvaloniaFact]
+    public async Task Import_FailedFileAgain_ReplacesItsCard()
+    {
+        string source = await WriteAsync("game.iso", [1, 2, 3]);
+        await bases.ImportAsync([source, await WriteAsync("other.iso", OtherImage)]);
+        Assert.Single(bases.Imports);
+
+        await ImportAsync("game.iso", Image);
+
+        Assert.Empty(bases.Imports);
+        Assert.Equal(2, bases.Bases!.Count);
     }
 
     [Fact]
@@ -171,10 +226,14 @@ public sealed class BasesViewModelTests : IDisposable
             await Task.Delay(10, timeout.Token);
     }
 
-    private async Task ImportAsync(string name, byte[] contents, BaseCard? repairs = null)
+    private Task ImportAsync(string name, byte[] contents, BaseCard? repairs = null) => ImportAsync(WriteAsync(name, contents), repairs);
+
+    private async Task ImportAsync(Task<string> source, BaseCard? repairs) => await bases.ImportAsync([await source], repairs);
+
+    private async Task<string> WriteAsync(string name, byte[] contents)
     {
         string path = Path.Combine(folder.FullPath, name);
         await File.WriteAllBytesAsync(path, contents, TestContext.Current.CancellationToken);
-        await bases.ImportAsync(path, repairs);
+        return path;
     }
 }

@@ -25,21 +25,22 @@ internal sealed partial class BasesView : UserControl
             IReadOnlyList<IStorageFile> files = await window.StorageProvider.OpenFilePickerAsync(new()
             {
                 Title = title,
+                AllowMultiple = repairs is null,
                 FileTypeFilter = [new(Strings.BasesImageFileType) { Patterns = ["*.iso", "*.gcm"] }, FilePickerFileTypes.All],
             });
-            await ImportAsync(files is [var file] ? file.TryGetLocalPath() : null, repairs);
+            await ImportAsync(files.Select(file => file.TryGetLocalPath()), repairs);
         }
     }
 
     private async void ImportFolder(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } window)
-            await ImportAsync(await FolderPicker.PickAsync(window, Strings.BasesImportFolder));
+            await ImportAsync([await FolderPicker.PickAsync(window, Strings.BasesImportFolder)]);
     }
 
-    private async Task ImportAsync(string? path, BaseCard? repairs = null)
+    private async Task ImportAsync(IEnumerable<string?> paths, BaseCard? repairs = null)
     {
-        if (path is not null && DataContext is BasesViewModel bases)
-            await bases.ImportAsync(path, repairs);
+        if (paths.OfType<string>().ToArray() is { Length: > 0 } sources && DataContext is BasesViewModel bases)
+            await bases.ImportAsync(sources, repairs);
     }
 }

@@ -316,4 +316,19 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="DialogCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="ImportWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="ImportNotDone" xml:space="preserve">
+    <value>Not imported</value>
+  </data>
+  <data name="ImportNotDoneFile" xml:space="preserve">
+    <value>"{0}" wasn't imported.</value>
+  </data>
+  <data name="ImportDismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="ImportAlreadyQueued" xml:space="preserve">
+    <value>"{0}" is already being imported.</value>
+  </data>
 </root>
