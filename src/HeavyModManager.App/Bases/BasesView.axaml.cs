@@ -12,10 +12,18 @@ internal sealed partial class BasesView : UserControl
 
     private async void ImportImage(object? sender, RoutedEventArgs e) => await ImportImageAsync(Strings.BasesImportImage);
 
-    private async void Repair(object? sender, RoutedEventArgs e)
+    private async void ImportFolder(object? sender, RoutedEventArgs e) => await ImportFolderAsync(Strings.BasesImportFolder);
+
+    private async void RepairWithImage(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: BaseCard card })
             await ImportImageAsync(DisplayNames.Format(Strings.BasesRepairPicker, card.Name), card);
+    }
+
+    private async void RepairWithFolder(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: BaseCard card })
+            await ImportFolderAsync(DisplayNames.Format(Strings.BasesRepairPicker, card.Name), card);
     }
 
     private async Task ImportImageAsync(string title, BaseCard? repairs = null)
@@ -32,10 +40,10 @@ internal sealed partial class BasesView : UserControl
         }
     }
 
-    private async void ImportFolder(object? sender, RoutedEventArgs e)
+    private async Task ImportFolderAsync(string title, BaseCard? repairs = null)
     {
         if (TopLevel.GetTopLevel(this) is { } window)
-            await ImportAsync([await FolderPicker.PickAsync(window, Strings.BasesImportFolder)]);
+            await ImportAsync([await FolderPicker.PickAsync(window, title)], repairs);
     }
 
     private async Task ImportAsync(IEnumerable<string?> paths, BaseCard? repairs = null)

@@ -162,6 +162,23 @@ public sealed class BasesViewModelTests : IDisposable
         Assert.False(Assert.Single(bases.Bases!).CanRepair);
     }
 
+    [Fact]
+    public async Task Repair_WithAnExtractedFolder_RestoresTheFiles()
+    {
+        await ImportAsync("game.iso", Image);
+        string extracted = Path.Combine(folder.FullPath, "extracted");
+        Directory.Move(Path.Combine(DataFolder, "bases", bases.Bases![0].Id), extracted);
+        File.Delete(new ObjectStore(DataFolder).GetPath(new(SHA256.HashData([1, 2, 3]))));
+        await bases.LoadAsync();
+        BaseCard damaged = Assert.Single(bases.Bases);
+        Assert.True(damaged.CanRepair);
+
+        await bases.ImportAsync([extracted], damaged);
+
+        Assert.True(toast!.IsSuccess);
+        Assert.False(Assert.Single(bases.Bases).CanRepair);
+    }
+
     [AvaloniaFact]
     public async Task Import_SeveralFiles_RunsThemInOrderAndKeepsWhatFailed()
     {

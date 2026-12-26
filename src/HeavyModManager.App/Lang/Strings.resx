@@ -289,6 +289,12 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="BasesRepair" xml:space="preserve">
     <value>Repair</value>
   </data>
+  <data name="BasesRepairImage" xml:space="preserve">
+    <value>With an ISO</value>
+  </data>
+  <data name="BasesRepairFolder" xml:space="preserve">
+    <value>With an extracted folder</value>
+  </data>
   <data name="BasesRemove" xml:space="preserve">
     <value>Remove</value>
   </data>

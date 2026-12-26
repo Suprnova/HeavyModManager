@@ -114,8 +114,14 @@
                                                 VerticalAlignment="Center">
                                         <Button Theme="{StaticResource FilledButton}"
                                                 Content="{x:Static lang:Strings.BasesRepair}"
-                                                IsVisible="{Binding CanRepair}"
-                                                Click="Repair" />
+                                                IsVisible="{Binding CanRepair}">
+                                            <Button.Flyout>
+                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{x:Static lang:Strings.BasesRepairImage}" Click="RepairWithImage" />
+                                                    <MenuItem Header="{x:Static lang:Strings.BasesRepairFolder}" Click="RepairWithFolder" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                         <Button Theme="{StaticResource TonalButton}"
                                                 Padding="14,8"
                                                 Content="•••"
