@@ -26,13 +26,13 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
     /// Files that the player added stay where they are, and files that the store doesn't have are left out.
     /// </remarks>
     /// <param name="manifest">The files the folder should have.</param>
-    /// <param name="recoveredFolder">Where changed files go, at the same paths. It's created only if there are any.</param>
+    /// <param name="recoveredFolder">Where changed files go.</param>
     /// <param name="isThorough">Whether to hash the files that look intact too.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>Where the changed files are now.</returns>
     /// <exception cref="IOException">A file can't be read, moved or added, or a folder in the way is a link.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder isn't writable.</exception>
-    public async Task<IReadOnlyList<string>> RepairAsync(Manifest manifest, string recoveredFolder, bool isThorough = false, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> RepairAsync(Manifest manifest, RecoveredFolder recoveredFolder, bool isThorough = false, CancellationToken cancellationToken = default)
     {
         CreateFolder(path);
         foreach (string folder in manifest.Entries.Keys.SelectMany(Manifest.ParentFolders).Distinct())
@@ -62,10 +62,7 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
                 }
                 else
                 {
-                    string destination = Path.GetFullPath(Path.Combine(recoveredFolder, name));
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                    Directory.Move(file.FullName, destination);
-                    recovered.Add(destination);
+                    recovered.Add(recoveredFolder.Add(file.FullName, name));
                 }
             }
 

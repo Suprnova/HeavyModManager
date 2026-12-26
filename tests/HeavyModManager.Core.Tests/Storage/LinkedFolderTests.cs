@@ -231,7 +231,7 @@ public sealed class LinkedFolderTests : IDisposable
     private string Recovered => Path.Combine(folder.FullPath, "recovered");
 
     private Task<IReadOnlyList<string>> RepairAsync(Manifest manifest) =>
-        linked.RepairAsync(manifest, Recovered, cancellationToken: TestContext.Current.CancellationToken);
+        linked.RepairAsync(manifest, new(Recovered), cancellationToken: TestContext.Current.CancellationToken);
 
     private string FilePath(string name) => Path.TrimEndingDirectorySeparator(Path.Combine(Root, name));
 

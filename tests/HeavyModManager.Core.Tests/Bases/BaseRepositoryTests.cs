@@ -379,16 +379,18 @@ public sealed class BaseRepositoryTests : IDisposable
     [Fact]
     public async Task DeleteAsync_BaseWithThePlayersFiles_MovesThemToRecovered()
     {
-        string[] recovered = ["", " (2)"];
-        foreach (string suffix in recovered)
+        string[] names = ["notes.txt", "notes (2).txt"];
+        for (int kept = 1; kept <= names.Length; kept++)
         {
             Base imported = await ImportNewAsync(image);
-            await File.WriteAllTextAsync(Path.Combine(FolderPath(imported), "notes.txt"), "mine", TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(FolderPath(imported), "files", "notes.txt"), $"mine {kept}", TestContext.Current.CancellationToken);
 
             await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
 
-            string kept = Path.Combine(DataFolder, "recovered", imported.Id + suffix);
-            Assert.Equal([Path.Combine(kept, "notes.txt")], Directory.GetFileSystemEntries(kept));
+            string recovered = Path.Combine(DataFolder, "recovered");
+            string files = Path.Combine(recovered, imported.Id, "files");
+            Assert.Equal(names.Take(kept).Select(name => Path.Combine(files, name)).Order(), Directory.GetFiles(recovered, "*", SearchOption.AllDirectories).Order());
+            Assert.Equal($"mine {kept}", await File.ReadAllTextAsync(Path.Combine(files, names[kept - 1]), TestContext.Current.CancellationToken));
             Assert.False(Directory.Exists(FolderPath(imported)));
             Assert.Empty(repository.Load().Unreadable);
             Assert.Empty(StoredObjects());
@@ -571,6 +573,22 @@ public sealed class BaseRepositoryTests : IDisposable
         await AssertCheckedAsync(imported, isThorough: false, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "boot.HIP")], lost: []);
 
         Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(BootPath(imported), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CheckAsync_FileChangedAgain_KeepsBothChanges()
+    {
+        Base imported = await ImportNewAsync(image);
+        string[] names = ["boot.HIP", "boot (2).HIP", "boot (3).HIP"];
+        foreach (string name in names)
+        {
+            await ReplaceAsync(BootPath(imported), name);
+            string kept = Path.Combine(DataFolder, "recovered", imported.Id, "files", name);
+
+            await AssertCheckedAsync(imported, isThorough: false, recovered: [kept], lost: []);
+
+            Assert.Equal(name, await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
+        }
     }
 
     [Fact]

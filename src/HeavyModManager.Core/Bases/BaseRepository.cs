@@ -269,7 +269,7 @@ public sealed class BaseRepository
                 // Objects come first, because one can be restored from the folder, and the folder is repaired from them.
                 IReadOnlyList<string> lost = await CheckObjectsAsync(found, isThorough, progress, cancellationToken).ConfigureAwait(false);
                 IReadOnlyList<string> recovered = hasFolder
-                    ? await GetFolder(id).RepairAsync(found.Manifest, GetNewRecoveredPath(id), isThorough, cancellationToken).ConfigureAwait(false)
+                    ? await GetFolder(id).RepairAsync(found.Manifest, GetRecoveredFolder(id), isThorough, cancellationToken).ConfigureAwait(false)
                     : [];
                 return new Checked(recovered, lost);
             },
@@ -409,7 +409,7 @@ public sealed class BaseRepository
         {
             // Without hard links, the folder would be a second full copy.
             if (staging.SupportsHardLinks())
-                await GetFolder(value.Id).RepairAsync(value.Manifest, GetNewRecoveredPath(value.Id)).ConfigureAwait(false);
+                await GetFolder(value.Id).RepairAsync(value.Manifest, GetRecoveredFolder(value.Id)).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -419,23 +419,11 @@ public sealed class BaseRepository
     // A folder left in bases/ would look like a base that lost its record.
     private async Task DeleteFolderAsync(string id, Manifest? manifest)
     {
-        if (await GetFolder(id).DeleteAsync(manifest).ConfigureAwait(false))
-            return;
-
-        string destination = GetNewRecoveredPath(id);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        Directory.Move(Path.Combine(basesFolder, id), destination);
+        if (!await GetFolder(id).DeleteAsync(manifest).ConfigureAwait(false))
+            GetRecoveredFolder(id).AddAll(Path.Combine(basesFolder, id));
     }
 
-    private string GetNewRecoveredPath(string id)
-    {
-        string path = Path.Combine(dataFolder, "recovered", id);
-        string unused = path;
-        for (int copy = 2; Path.Exists(unused); copy++)
-            unused = $"{path} ({copy})";
-
-        return unused;
-    }
+    private RecoveredFolder GetRecoveredFolder(string id) => new(Path.Combine(dataFolder, "recovered", id));
 
     private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
 
