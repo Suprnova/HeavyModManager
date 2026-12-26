@@ -25,11 +25,11 @@ public sealed class DataFolderLock : IDisposable
     /// <exception cref="UnauthorizedAccessException">The data folder isn't writable.</exception>
     public static DataFolderLock? TryAcquire(string dataFolder)
     {
-        string folder = Path.Combine(dataFolder, "locks");
-        Directory.CreateDirectory(folder);
+        string path = GetPath(dataFolder);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
-            return new(File.OpenHandle(Path.Combine(folder, "data.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            return new(File.OpenHandle(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
         }
         catch (IOException exception) when (IsHeld(exception))
         {
@@ -57,6 +57,13 @@ public sealed class DataFolderLock : IDisposable
     /// Releases the lock.
     /// </summary>
     public void Dispose() => file.Dispose();
+
+    /// <summary>
+    /// Checks whether a folder has ever been changed as a data folder. The lock file stays after the lock is released.
+    /// </summary>
+    internal static bool HasBeenUsed(string dataFolder) => File.Exists(GetPath(dataFolder));
+
+    private static string GetPath(string dataFolder) => Path.Combine(dataFolder, "locks", "data.lock");
 
     // ERROR_SHARING_VIOLATION on Windows; EWOULDBLOCK elsewhere, which macOS numbers differently from Linux.
     private static bool IsHeld(IOException exception) =>
