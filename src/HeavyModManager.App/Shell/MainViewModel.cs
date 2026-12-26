@@ -29,8 +29,8 @@ internal sealed partial class MainViewModel : ObservableObject
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
         bases.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(BasesViewModel.Owned))
-                GamePicker.Update(bases.Owned);
+            if (e.PropertyName is nameof(BasesViewModel.Owned) && bases.Owned is { } owned)
+                GamePicker.Update(owned);
         };
         about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());

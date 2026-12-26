@@ -32,7 +32,35 @@ public sealed class MainWindowTests : IDisposable
 
         Assert.NotNull(viewModel.Dialog);
         Assert.Same(viewModel.GamePicker.SelectedGame, picker.SelectedItem);
-        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame.Value);
+        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame!.Value);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task GamePicker_BaseRemoved_IsEmptyAndOffersTheSameGameEveryTime()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+        BasesViewModel bases = (BasesViewModel)viewModel.SecondaryItems[0].Page;
+        ComboBox picker = window.GetVisualDescendants().OfType<ComboBox>().First();
+        Assert.Same(viewModel.GamePicker.SelectedGame, picker.SelectedItem);
+
+        await bases.DeleteCommand.ExecuteAsync(bases.Bases![0]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(picker.SelectedItem);
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            picker.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            picker.ContainerFromItem(viewModel.GamePicker.Games.Single(choice => choice.Value is Game.Bfbb))!.MouseClick();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.NotNull(viewModel.Dialog);
+            Assert.Null(picker.SelectedItem);
+            viewModel.CloseDialogCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
         window.Close();
     }
 

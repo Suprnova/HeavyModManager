@@ -206,12 +206,14 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <ComboBox Classes="pill"
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarGame}"
+                                      PlaceholderText="{x:Static lang:Strings.TopBarNoGame}"
                                       ItemsSource="{Binding GamePicker.Games}"
                                       SelectedItem="{Binding GamePicker.SelectedGame}"
                                       SelectionChanged="ShowAcceptedChoice"
                                       ItemTemplate="{StaticResource ChoiceTemplate}" />
                             <ComboBox Classes="pill"
                                       AutomationProperties.Name="{x:Static lang:Strings.TopBarPlatform}"
+                                      PlaceholderText="{x:Static lang:Strings.TopBarNoPlatform}"
                                       ItemsSource="{Binding GamePicker.Platforms}"
                                       SelectedItem="{Binding GamePicker.SelectedPlatform}"
                                       SelectionChanged="ShowAcceptedChoice"

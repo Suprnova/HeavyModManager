@@ -36,6 +36,12 @@
   <data name="TopBarPlatform" xml:space="preserve">
     <value>Platform</value>
   </data>
+  <data name="TopBarNoGame" xml:space="preserve">
+    <value>Choose a game</value>
+  </data>
+  <data name="TopBarNoPlatform" xml:space="preserve">
+    <value>Choose a platform</value>
+  </data>
   <data name="TopBarSearch" xml:space="preserve">
     <value>Search games, level packs, and profiles</value>
   </data>
@@ -318,6 +324,12 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="MissingGameDescription" xml:space="preserve">
     <value>You don't have this game for {0} yet. To use it, import an ISO or an extracted folder of it on the Bases page.</value>
+  </data>
+  <data name="MissingGameAny" xml:space="preserve">
+    <value>a {0} game</value>
+  </data>
+  <data name="MissingGameAnyDescription" xml:space="preserve">
+    <value>You don't have any games yet. Import an ISO or an extracted folder of one on the Bases page.</value>
   </data>
   <data name="MissingGameConfirm" xml:space="preserve">
     <value>Go to Bases</value>

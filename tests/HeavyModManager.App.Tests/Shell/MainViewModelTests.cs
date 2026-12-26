@@ -107,7 +107,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         await StartWithAsync("GGVE78");
 
-        Assert.Equal(Game.Movie, viewModel.GamePicker.SelectedGame.Value);
+        Assert.Equal(Game.Movie, viewModel.GamePicker.SelectedGame!.Value);
         Assert.Equal([Game.Movie], viewModel.GamePicker.Games.Where(choice => !choice.IsMissing).Select(choice => choice.Value));
         Assert.Equal([Platform.GameCube], viewModel.GamePicker.Platforms.Where(choice => !choice.IsMissing).Select(choice => choice.Value));
     }
@@ -119,7 +119,7 @@ public sealed class MainViewModelTests : IDisposable
 
         viewModel.GamePicker.SelectedGame = viewModel.GamePicker.Games.Single(choice => choice.Value is Game.Movie);
 
-        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame.Value);
+        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame!.Value);
         Assert.IsType<HomeViewModel>(viewModel.CurrentPage);
         Assert.Contains("The SpongeBob SquarePants Movie", viewModel.Dialog!.Title, StringComparison.Ordinal);
         viewModel.ConfirmDialogCommand.Execute(null);
@@ -134,8 +134,53 @@ public sealed class MainViewModelTests : IDisposable
 
         viewModel.GamePicker.SelectedPlatform = viewModel.GamePicker.Platforms.Single(choice => choice.Value is Platform.Xbox);
 
-        Assert.Equal(Platform.GameCube, viewModel.GamePicker.SelectedPlatform.Value);
+        Assert.Equal(Platform.GameCube, viewModel.GamePicker.SelectedPlatform!.Value);
         Assert.Null(viewModel.Dialog!.ConfirmLabel);
+    }
+
+    [Fact]
+    public async Task SelectedGame_NoBases_IsEmptyAndEveryGameOffersImport()
+    {
+        await viewModel.StartAsync();
+        Assert.Null(viewModel.GamePicker.SelectedGame);
+        Assert.Null(viewModel.GamePicker.SelectedPlatform);
+
+        foreach (Choice<Game> game in viewModel.GamePicker.Games)
+        {
+            viewModel.GamePicker.SelectedGame = game;
+
+            Assert.Equal($"Import {game.Name}?", viewModel.Dialog!.Title);
+            Assert.Null(viewModel.GamePicker.SelectedGame);
+        }
+    }
+
+    [Fact]
+    public async Task SelectedPlatform_NoBases_OffersToImportAnyGame()
+    {
+        await viewModel.StartAsync();
+
+        viewModel.GamePicker.SelectedPlatform = viewModel.GamePicker.Platforms.Single(choice => choice.Value is Platform.GameCube);
+
+        Assert.Equal("Import a GameCube game?", viewModel.Dialog!.Title);
+        Assert.Null(viewModel.GamePicker.SelectedPlatform);
+    }
+
+    [Fact]
+    public async Task SelectedGame_BaseRemoved_MovesToAnotherGameAndThenToNone()
+    {
+        await StartWithAsync("GGVE78");
+        await StartWithAsync("GQPE78");
+        BasesViewModel bases = (BasesViewModel)ItemFor(typeof(BasesViewModel)).Page;
+        Assert.Equal(Game.Movie, viewModel.GamePicker.SelectedGame!.Value);
+
+        await RemoveAsync("movie");
+        Assert.Equal(Game.Bfbb, viewModel.GamePicker.SelectedGame!.Value);
+
+        await RemoveAsync("bfbb");
+        Assert.Null(viewModel.GamePicker.SelectedGame);
+        Assert.Null(viewModel.GamePicker.SelectedPlatform);
+
+        Task RemoveAsync(string game) => bases.DeleteCommand.ExecuteAsync(bases.Bases!.Single(card => card.Id.StartsWith(game, StringComparison.Ordinal)));
     }
 
     private async Task StartWithAsync(string discId)
