@@ -21,7 +21,7 @@
                         Content="×"
                         AutomationProperties.Name="{x:Static lang:Strings.DialogClose}"
                         Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
-                <TextBlock Classes="headline" VerticalAlignment="Center" Text="{Binding Title}" />
+                <TextBlock Classes="headline" Margin="0,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Title}" />
             </DockPanel>
             <Panel DockPanel.Dock="Bottom" Margin="0,24,0,0" HorizontalAlignment="Right">
                 <Button Theme="{StaticResource FilledButton}"
