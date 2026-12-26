@@ -38,7 +38,7 @@
                 <ItemsControl Classes="jobs"
                               ItemsSource="{Binding Jobs}"
                               ItemsPanel="{StaticResource CardsPanel}"
-                              IsVisible="{Binding !!Jobs.Count}">
+                              IsVisible="{Binding Jobs[0].IsShown, FallbackValue=False}">
                     <ItemsControl.Styles>
                         <Style Selector="ItemsControl.jobs > ContentPresenter" x:DataType="bases:JobViewModel">
                             <Setter Property="IsVisible" Value="{Binding IsShown}" />

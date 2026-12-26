@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -9,6 +10,7 @@ using HeavyModManager.App.Lang;
 using HeavyModManager.App.Shell;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
+using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests;
 using HeavyModManager.Core.Tests.Discs;
 
@@ -74,6 +76,36 @@ public sealed class MainWindowTests : IDisposable
 
         Assert.IsType<RenameViewModel>(viewModel.Dialog);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Verify_JustStarted_MovesNothingUntilItsCardShows()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+        BasesViewModel bases = (BasesViewModel)viewModel.SecondaryItems[0].Page;
+        viewModel.NavigateCommand.Execute(viewModel.SecondaryItems[0]);
+        double before = GetCardTop();
+        Task verify;
+        using (await DataFolderLock.AcquireAsync(bases.DataFolder, TestContext.Current.CancellationToken))
+        {
+            verify = bases.VerifyAsync(bases.Bases![0]);
+            Assert.Equal(before, GetCardTop());
+
+            await WaitForAsync(() => bases.IsBusy);
+            Assert.True(GetCardTop() > before);
+        }
+
+        await verify;
+        Assert.Equal(before, GetCardTop());
+        window.Close();
+
+        double GetCardTop()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Button more = window.GetVisualDescendants().OfType<Button>().Single(button => button.Flyout is not null && button.IsEffectivelyVisible);
+            return more.TranslatePoint(default, window)!.Value.Y;
+        }
     }
 
     [AvaloniaFact]
