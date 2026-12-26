@@ -183,6 +183,17 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_LargeFile_ReportsProgressPartway()
+    {
+        List<FileProgress> reports = [];
+
+        Base imported = await ImportNewAsync(new(("big.HIP", new byte[8 * 1024 * 1024], 0)), progress: new InlineProgress(reports.Add));
+
+        Assert.True(reports.Count > imported.Manifest.Entries.Count);
+        Assert.Contains(reports, report => report.CompletedBytes > report.TotalBytes / 4 && report.CompletedBytes < report.TotalBytes / 2);
+    }
+
+    [Fact]
     public async Task ImportAsync_DataFolderLocked_WaitsForTheRelease()
     {
         Task<ImportResult> importing;

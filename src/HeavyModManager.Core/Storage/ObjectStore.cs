@@ -36,7 +36,14 @@ public sealed class ObjectStore(string dataFolder)
     /// <param name="contents">The contents to store, read from the current position to the end.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The hash that names the object, and its size.</returns>
-    public async Task<ManifestEntry> AddAsync(Stream contents, CancellationToken cancellationToken = default)
+    public Task<ManifestEntry> AddAsync(Stream contents, CancellationToken cancellationToken = default) =>
+        AddAsync(contents, onRead: null, cancellationToken);
+
+    /// <param name="contents">The contents to store, read from the current position to the end.</param>
+    /// <param name="onRead">Told the size of each part that has been read.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    /// <inheritdoc cref="AddAsync(Stream, CancellationToken)"/>
+    internal async Task<ManifestEntry> AddAsync(Stream contents, Action<int>? onRead, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(contents);
 
@@ -46,7 +53,7 @@ public sealed class ObjectStore(string dataFolder)
             ManifestEntry entry;
             using (SafeFileHandle staged = File.OpenHandle(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous))
             {
-                entry = await HashAsync(contents, staged, cancellationToken).ConfigureAwait(false);
+                entry = await HashAsync(contents, staged, onRead, cancellationToken).ConfigureAwait(false);
                 FileInfo existing = new(GetPath(entry.Hash));
                 if (existing.Exists && LooksIntact(existing, entry))
                     return entry;
@@ -117,7 +124,7 @@ public sealed class ObjectStore(string dataFolder)
         }
     }
 
-    private static async Task<ManifestEntry> HashAsync(Stream contents, SafeFileHandle? copy, CancellationToken cancellationToken)
+    private static async Task<ManifestEntry> HashAsync(Stream contents, SafeFileHandle? copy, Action<int>? onRead, CancellationToken cancellationToken)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
@@ -132,6 +139,7 @@ public sealed class ObjectStore(string dataFolder)
                     await RandomAccess.WriteAsync(copy, buffer.AsMemory(0, read), size, cancellationToken).ConfigureAwait(false);
 
                 size += read;
+                onRead?.Invoke(read);
             }
 
             return new(new(hash.GetHashAndReset()), size);
@@ -179,7 +187,7 @@ public sealed class ObjectStore(string dataFolder)
     internal static async Task<bool> HasContentsAsync(string path, ContentHash hash, CancellationToken cancellationToken)
     {
         using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return (await HashAsync(file, copy: null, cancellationToken).ConfigureAwait(false)).Hash == hash;
+        return (await HashAsync(file, copy: null, onRead: null, cancellationToken).ConfigureAwait(false)).Hash == hash;
     }
 
     /// <summary>

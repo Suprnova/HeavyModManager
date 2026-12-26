@@ -319,8 +319,7 @@ public sealed class BaseRepository
         foreach (DiscFile file in files)
         {
             using Stream contents = file.OpenRead();
-            entries.Add(file.Path, await store.AddAsync(contents, cancellationToken).ConfigureAwait(false));
-            reporter.Add(file.Size);
+            entries.Add(file.Path, await store.AddAsync(contents, size => reporter.Add(size), cancellationToken).ConfigureAwait(false));
         }
 
         return new(entries);
