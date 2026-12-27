@@ -81,6 +81,12 @@
   <data name="SettingsAboutButton" xml:space="preserve">
     <value>About</value>
   </data>
+  <data name="SettingsLogsTitle" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="SettingsLogsDescription" xml:space="preserve">
+    <value>If something goes wrong, send the newest one when you ask for help.</value>
+  </data>
   <data name="UnexpectedErrorTitle" xml:space="preserve">
     <value>Something went wrong</value>
   </data>

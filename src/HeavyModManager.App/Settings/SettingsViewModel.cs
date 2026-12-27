@@ -17,6 +17,7 @@ namespace HeavyModManager.App.Settings;
 /// <param name="locator">Checks folders.</param>
 /// <param name="settings">Where the data folder is saved.</param>
 /// <param name="showAbout">Opens the About page.</param>
+/// <param name="openLogs">Opens the folder with the logs.</param>
 /// <param name="showToast">Shows a message.</param>
 /// <param name="showDialog">Shows a dialog, or closes the current one.</param>
 /// <param name="reopen">Makes the app start over with a new data folder, and shows a message.</param>
@@ -26,6 +27,7 @@ internal sealed partial class SettingsViewModel(
     DataFolderLocator locator,
     SettingsFile settings,
     Action showAbout,
+    Action openLogs,
     Action<Toast?> showToast,
     Action<DialogViewModel?> showDialog,
     Action<string, Toast> reopen) : ObservableObject
@@ -40,6 +42,9 @@ internal sealed partial class SettingsViewModel(
 
     [RelayCommand]
     private void ShowAbout() => showAbout();
+
+    [RelayCommand]
+    private void OpenLogs() => openLogs();
 
     /// <summary>
     /// Asks whether to move the data folder to the folder that the player chose, or says why that isn't possible.

@@ -37,7 +37,7 @@ internal sealed partial class MainViewModel : ObservableObject
         bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
-        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, ShowToast, ShowDialog, reopen);
+        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, OpenLogs, ShowToast, ShowDialog, reopen);
         bases.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BasesViewModel.IsBusy))

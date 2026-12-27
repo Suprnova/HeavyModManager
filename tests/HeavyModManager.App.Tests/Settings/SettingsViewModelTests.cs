@@ -23,7 +23,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         repository = new(DataFolder, "about this folder", DisplayNames.GetDefaultName);
         settings = new(Path.Combine(folder.FullPath, "settings.json"));
-        viewModel = new(repository, DataFolder, new(), settings, () => { }, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
+        viewModel = new(repository, DataFolder, new(), settings, () => { }, () => { }, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
     }
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");

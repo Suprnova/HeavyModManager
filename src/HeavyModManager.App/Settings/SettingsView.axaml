@@ -26,6 +26,21 @@
             <Border Classes="card">
                 <DockPanel>
                     <Button DockPanel.Dock="Right"
+                            Margin="16,0,0,0"
+                            Theme="{StaticResource TonalButton}"
+                            VerticalAlignment="Center"
+                            Content="{x:Static lang:Strings.OpenLogs}"
+                            Command="{Binding OpenLogsCommand}" />
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="headline" Text="{x:Static lang:Strings.SettingsLogsTitle}" />
+                        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{x:Static lang:Strings.SettingsLogsDescription}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="card">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
                             Theme="{StaticResource TonalButton}"
                             VerticalAlignment="Center"
                             Content="{x:Static lang:Strings.SettingsAboutButton}"
