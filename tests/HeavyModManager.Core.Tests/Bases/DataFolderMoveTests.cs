@@ -168,6 +168,19 @@ public sealed class DataFolderMoveTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task MoveAsync_Saves_AreKept(bool allowLinks)
+    {
+        Base imported = await ImportAsync();
+        await WriteAsync(Path.Combine(Source, "saves", imported.Id, "dolphin", "save.gci"), "save data");
+
+        Assert.Equal(new Moved(HasLeftovers: false), await MoveAsync(allowLinks));
+
+        Assert.Equal("save data", await ReadAsync(Path.Combine(Destination, "saves", imported.Id, "dolphin", "save.gci")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task MoveAsync_Builds_AreDroppedButNotThePlayersFiles(bool allowLinks)
     {
         Base imported = await ImportAsync();

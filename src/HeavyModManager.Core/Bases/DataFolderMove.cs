@@ -14,7 +14,7 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
     private const int BufferSize = 1024 * 1024;
 
     // Anything else in the data folder isn't the app's, or is the settings file.
-    private static readonly string[] folders = ["objects", "recovered", "bases", "builds", "manifests", "tmp"];
+    private static readonly string[] folders = ["objects", "recovered", "saves", "bases", "builds", "manifests", "tmp"];
 
     // Links are skipped, because they could lead to files outside the folder.
     private static readonly EnumerationOptions everythingInside = new()
@@ -112,6 +112,7 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
         [
             .. ListFiles(source, "objects"),
             .. ListFiles(source, "recovered"),
+            .. ListFiles(source, "saves"),
             .. Directory.GetFiles(source, "README.txt").Select(file => Path.GetFileName(file)),
             .. ListFiles(source, "bases").Where(name => !linked.Contains(Path.Combine(source, name))),
             .. ListFiles(source, "manifests"),
