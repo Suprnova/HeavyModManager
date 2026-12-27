@@ -20,11 +20,12 @@ public sealed class BuildRepository
     public const long DefaultImageBudget = 5L * 1000 * 1000 * 1000;
 
     // Raise when a fix must rebuild existing builds of that kind.
-    private const int FolderBuildVersion = 1;
+    private const int FolderBuildVersion = 2;
     private const int OriginalImageBuildVersion = 1;
 
     private const string ImageFileName = "game.iso";
     private const string FolderLaunchPath = "sys/main.dol";
+    private const string HeaderPath = "sys/boot.bin";
 
     private readonly string dataFolder;
     private readonly string buildsFolder;
@@ -92,7 +93,7 @@ public sealed class BuildRepository
         if (kind is BuildKind.Folder)
         {
             LinkedFolder linked = new(folder, store, staging);
-            await linked.RepairAsync(manifest, GetRecoveredFolder(key), isThorough: false, cancellationToken).ConfigureAwait(false);
+            await linked.RepairAsync(await MarkHeaderAsync(manifest, cancellationToken).ConfigureAwait(false), GetRecoveredFolder(key), isThorough: false, cancellationToken).ConfigureAwait(false);
             return new(key, kind, folder, Path.Combine(folder, FolderLaunchPath.Replace('/', Path.DirectorySeparatorChar)), lockPath);
         }
 
@@ -177,6 +178,19 @@ public sealed class BuildRepository
         }
 
         return false;
+    }
+
+    // RetroAchievements identifies a disc by its header and layout. Dolphin lays out every folder the same way, so without a mark one can pass for another game.
+    private async Task<Manifest> MarkHeaderAsync(Manifest manifest, CancellationToken cancellationToken)
+    {
+        if (!manifest.Entries.TryGetValue(HeaderPath, out ManifestEntry entry) || entry.Size is not GameCubeHeader.BootSize || !store.Contains(entry.Hash))
+            return manifest;
+
+        byte[] header = await File.ReadAllBytesAsync(store.GetPath(entry.Hash), cancellationToken).ConfigureAwait(false);
+        "HeavyModManager"u8.CopyTo(header.AsSpan(GameCubeHeader.BootTitleEndOffset));
+        using MemoryStream contents = new(header);
+        ManifestEntry marked = await store.AddAsync(contents, cancellationToken).ConfigureAwait(false);
+        return new(manifest.Entries.Select(file => file.Key == HeaderPath ? new(file.Key, marked) : file));
     }
 
     private async Task EvictImagesAsync(ContentHash incomingKey, long incomingSize)

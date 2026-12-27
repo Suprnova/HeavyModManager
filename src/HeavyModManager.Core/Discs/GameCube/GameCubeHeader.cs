@@ -19,6 +19,9 @@ internal static class GameCubeHeader
     /// <summary>The size of the header of <c>apploader.img</c>.</summary>
     public const int ApploaderHeaderSize = 0x20;
 
+    /// <summary>The offset of the last 32 bytes of the title in <c>boot.bin</c>, which are always zeros on a disc.</summary>
+    public const int BootTitleEndOffset = 0x3E0;
+
     /// <summary>The offset of the <c>main.dol</c> offset field in <c>boot.bin</c>.</summary>
     public const int BootDolOffset = 0x420;
 

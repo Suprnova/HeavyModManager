@@ -45,6 +45,21 @@ public sealed class BuildRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetOrCreateAsync_FolderBuild_MarksOnlyTheEndOfTheTitle()
+    {
+        Base imported = await ImportAsync(new(zeroDolPadding: true, ("boot.HIP", [1, 2, 3], 0)));
+        byte[] original = await File.ReadAllBytesAsync(new ObjectStore(DataFolder).GetPath(imported.Manifest.Entries["sys/boot.bin"].Hash), TestContext.Current.CancellationToken);
+
+        using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken);
+        Build build = await new BuildRepository(DataFolder).GetOrCreateAsync(imported.Manifest, BuildKind.Folder, cancellationToken: TestContext.Current.CancellationToken);
+
+        byte[] header = await File.ReadAllBytesAsync(Path.Combine(build.Folder, "sys", "boot.bin"), TestContext.Current.CancellationToken);
+        Assert.Equal("HeavyModManager"u8, header.AsSpan(0x3E0, 15));
+        Assert.Equal(original[..0x3E0], header[..0x3E0]);
+        Assert.Equal(original[0x400..], header[0x400..]);
+    }
+
+    [Fact]
     public async Task GetOrCreateAsync_ImageBuild_ReusesIntactAndRewritesChanged()
     {
         GameCubeImage image = new(zeroDolPadding: true, ("boot.HIP", [1, 2, 3], 0));
