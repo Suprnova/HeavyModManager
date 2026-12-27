@@ -26,6 +26,18 @@ public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest 
     internal static bool IsId(string text) => IdPattern.IsMatch(text);
 
     /// <summary>
+    /// Checks whether this is an official disc, and not a mod or a changed copy.
+    /// </summary>
+    /// <returns><see langword="true"/> if all of its files match a known release.</returns>
+    public bool IsOfficialRelease() => KnownReleases.Contains(Manifest);
+
+    /// <summary>
+    /// Checks whether RetroAchievements has published achievements for the game.
+    /// </summary>
+    /// <returns><see langword="true"/> if all of its files match a supported disc.</returns>
+    public bool HasAchievements() => KnownAchievements.Contains(Manifest);
+
+    /// <summary>
     /// Creates a base, working out its ID from its files.
     /// </summary>
     /// <param name="name">The name shown to the player.</param>

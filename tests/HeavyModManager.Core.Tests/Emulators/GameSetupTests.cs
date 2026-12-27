@@ -18,6 +18,8 @@ public sealed class GameSetupTests
         GameSetup setup = GameSetup.FromBase(mod);
 
         Assert.True(setup.HasOwnSaves);
+        Assert.False(mod.HasAchievements());
+        Assert.False(mod.IsOfficialRelease());
         Assert.Equal(isFromImage, setup.IsOriginalDisc);
     }
 }

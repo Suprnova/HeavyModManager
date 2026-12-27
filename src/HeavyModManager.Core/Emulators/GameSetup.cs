@@ -15,7 +15,7 @@ public sealed record GameSetup
     /// <param name="id">Names the setup's saves folder; must satisfy the same rules as a base ID.</param>
     /// <param name="disc">What the disc's header says it is.</param>
     /// <param name="manifest">The game's files.</param>
-    /// <param name="isOriginalDisc">Whether nothing was added or changed and the files are known to come from a disc image.</param>
+    /// <param name="isOriginalDisc">Whether nothing was added or changed and the files are known to be those of a disc.</param>
     /// <param name="hasOwnSaves">Whether the setup uses its own saves folder instead of the emulator's.</param>
     public GameSetup(string id, DiscId disc, Manifest manifest, bool isOriginalDisc, bool hasOwnSaves)
     {
@@ -38,7 +38,7 @@ public sealed record GameSetup
     /// <summary>Gets the game's files.</summary>
     public Manifest Manifest { get; init; }
 
-    /// <summary>Gets whether nothing was added or changed and the files are known to come from a disc image.</summary>
+    /// <summary>Gets whether nothing was added or changed and the files are known to be those of a disc.</summary>
     public bool IsOriginalDisc { get; init; }
 
     /// <summary>Gets whether the setup uses its own saves folder instead of the emulator's.</summary>
@@ -52,6 +52,9 @@ public sealed record GameSetup
     public static GameSetup FromBase(Base value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return new(value.Id, value.Disc, value.Manifest, value.IsFromImage, hasOwnSaves: !KnownReleases.Contains(value.Manifest));
+
+        // The files of a known disc are proven to be unedited, even if they came from an extracted folder.
+        bool isOfficial = value.IsOfficialRelease();
+        return new(value.Id, value.Disc, value.Manifest, isOriginalDisc: value.IsFromImage || isOfficial || value.HasAchievements(), hasOwnSaves: !isOfficial);
     }
 }
