@@ -8,7 +8,7 @@ using HeavyModManager.Core.Settings;
 namespace HeavyModManager.App.Emulators;
 
 /// <summary>
-/// Where the player's Dolphin is.
+/// Where the player's Dolphin is, and how it opens.
 /// </summary>
 /// <param name="settings">Where this is saved.</param>
 /// <param name="pick">Asks the player for Dolphin, and returns <see langword="null"/> if they cancel.</param>
@@ -20,6 +20,12 @@ internal sealed partial class DolphinLocation(SettingsFile settings, Func<Task<s
     /// </summary>
     [ObservableProperty]
     public partial string? Path { get; private set; } = settings.Load().DolphinPath;
+
+    /// <summary>
+    /// Whether Dolphin's main window opens with a game, instead of only the game.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowsMainWindow { get; set; } = settings.Load().ShowsDolphinWindow;
 
     /// <summary>
     /// Asks the player for Dolphin, and remembers it.
@@ -34,6 +40,8 @@ internal sealed partial class DolphinLocation(SettingsFile settings, Func<Task<s
         Save(settings => settings with { DolphinPath = Path });
         return true;
     }
+
+    partial void OnShowsMainWindowChanged(bool value) => Save(settings => settings with { ShowsDolphinWindow = value });
 
     private void Save(Func<AppSettings, AppSettings> change)
     {

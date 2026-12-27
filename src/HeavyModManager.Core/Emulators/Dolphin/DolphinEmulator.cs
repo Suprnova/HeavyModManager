@@ -53,6 +53,14 @@ public sealed class DolphinEmulator : IEmulator
         return path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? Path.Combine(path, "Contents", "MacOS", "Dolphin") : path;
     }
 
+    /// <summary>
+    /// Gets whether Dolphin's main window opens too, with all of its settings. It then stays open after the game stops.
+    /// </summary>
+    /// <remarks>
+    /// The options for the launch last until Dolphin closes, so any other game started from that window uses this one's saves.
+    /// </remarks>
+    public bool ShowsMainWindow { get; init; }
+
     /// <inheritdoc/>
     public string Id => "dolphin";
 
@@ -63,7 +71,10 @@ public sealed class DolphinEmulator : IEmulator
     public BuildKind GetBuildKind(GameSetup setup)
     {
         ArgumentNullException.ThrowIfNull(setup);
-        return setup.IsOriginalDisc && AreAchievementsEnabled() ? BuildKind.OriginalImage : BuildKind.Folder;
+
+        // The player can turn achievements on in the main window. Dolphin only remembers that if the command line doesn't set it, which an image doesn't need.
+        bool canEnableAchievements = ShowsMainWindow && setup.HasAchievements;
+        return setup.IsOriginalDisc && (canEnableAchievements || AreAchievementsEnabled()) ? BuildKind.OriginalImage : BuildKind.Folder;
     }
 
     /// <inheritdoc/>
@@ -79,7 +90,8 @@ public sealed class DolphinEmulator : IEmulator
             return new Refused(LaunchProblem.EmulatorMissing);
 
         ProcessStartInfo startInfo = new(executable) { UseShellExecute = false };
-        startInfo.ArgumentList.Add("-b");
+        if (!ShowsMainWindow)
+            startInfo.ArgumentList.Add("-b");
         if (userFolder is not null)
         {
             startInfo.ArgumentList.Add("-u");

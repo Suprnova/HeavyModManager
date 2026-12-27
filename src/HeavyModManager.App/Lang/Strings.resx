@@ -592,6 +592,16 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="DolphinNotSaved" xml:space="preserve">
     <value>Your Dolphin settings couldn't be saved, so you'll have to choose them again next time. {0}</value>
   </data>
+  <data name="DolphinWindowTitle" xml:space="preserve">
+    <value>How Dolphin opens</value>
+  </data>
+  <data name="DolphinWindowMessage" xml:space="preserve">
+    <value>"Game only" opens just the game. Dolphin closes when you stop playing.
+
+"Full Dolphin" opens Dolphin's main window too, so you can change graphics, controls and other settings while you play. Dolphin stays open when you stop the game.
+
+If you use "Full Dolphin", don't start other games from that window. They may use the saves of the game you started here. Close Dolphin first, then play the other game.</value>
+  </data>
   <data name="IllegalFolderTitle" xml:space="preserve">
     <value>Your games and mods folder needs to move</value>
   </data>
@@ -603,6 +613,18 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   </data>
   <data name="SettingsDolphin" xml:space="preserve">
     <value>GameCube · Dolphin</value>
+  </data>
+  <data name="SettingsDolphinWindow" xml:space="preserve">
+    <value>When you play a game, open</value>
+  </data>
+  <data name="SettingsDolphinGameOnly" xml:space="preserve">
+    <value>Game only</value>
+  </data>
+  <data name="SettingsDolphinFull" xml:space="preserve">
+    <value>Full Dolphin</value>
+  </data>
+  <data name="SettingsDolphinWindowHelp" xml:space="preserve">
+    <value>What's the difference?</value>
   </data>
   <data name="SettingsBrowse" xml:space="preserve">
     <value>Browse</value>

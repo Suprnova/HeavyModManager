@@ -58,7 +58,7 @@ internal sealed partial class GamePlayer(
         try
         {
             Log.Info($"Starting {card.Game.Id}.");
-            Report(await launch(GameSetup.FromBase(card.Game), new DolphinEmulator(path)), card, path);
+            Report(await launch(GameSetup.FromBase(card.Game), new DolphinEmulator(path) { ShowsMainWindow = dolphin.ShowsMainWindow }), card, path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

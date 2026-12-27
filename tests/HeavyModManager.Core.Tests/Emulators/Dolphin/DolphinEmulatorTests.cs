@@ -57,6 +57,19 @@ public sealed class DolphinEmulatorTests : IDisposable
     }
 
     [Fact]
+    public void Prepare_WithMainWindow_OnlyLeavesOutBatchMode()
+    {
+        CreateExe();
+        DolphinEmulator dolphin = new(ExePath) { ShowsMainWindow = true };
+        GameSetup setup = new("bfbb-gc-usa-12345678", disc, manifest, isOriginalDisc: false, hasOwnSaves: false);
+        Build build = CreateBuild(BuildKind.Folder, Path.Combine(folder.FullPath, "sys", "main.dol"));
+
+        Ready ready = Assert.IsType<Ready>(dolphin.Prepare(setup, build, savesFolder: null));
+
+        Assert.Equal(["-C", "Achievements.Achievements.Enabled=False", "-e", build.LaunchPath], ready.StartInfo.ArgumentList);
+    }
+
+    [Fact]
     public void Prepare_FolderBuildWhenAchievementsOn_AlwaysTurnsAchievementsOff()
     {
         CreateExe();
@@ -82,6 +95,31 @@ public sealed class DolphinEmulatorTests : IDisposable
 
         WriteIni(Path.Combine(UserFolder, "Config", "RetroAchievements.ini"), "[Achievements]\nEnabled = False\n");
         Assert.Equal(BuildKind.Folder, dolphin.GetBuildKind(new("bfbb-gc-usa-12345678", disc, manifest, isOriginalDisc: true, hasOwnSaves: false)));
+    }
+
+    [Theory]
+    [InlineData(true, true, BuildKind.OriginalImage)]
+    [InlineData(true, false, BuildKind.Folder)]
+    [InlineData(false, true, BuildKind.Folder)]
+    public void GetBuildKind_AchievementsOff_UsesAnImageIfTheyCanBeTurnedOn(bool showsMainWindow, bool hasAchievements, BuildKind expected)
+    {
+        DolphinEmulator dolphin = new(ExePath, UserFolder) { ShowsMainWindow = showsMainWindow };
+        GameSetup setup = new("bfbb-gc-usa-12345678", disc, manifest, isOriginalDisc: true, hasOwnSaves: false) { HasAchievements = hasAchievements };
+
+        Assert.Equal(expected, dolphin.GetBuildKind(setup));
+    }
+
+    [Fact]
+    public void Prepare_ImageBuildWithMainWindow_LeavesAchievementsToThePlayer()
+    {
+        CreateExe();
+        DolphinEmulator dolphin = new(ExePath) { ShowsMainWindow = true };
+        GameSetup setup = new("bfbb-gc-usa-12345678", disc, manifest, isOriginalDisc: true, hasOwnSaves: false) { HasAchievements = true };
+        Build build = CreateBuild(BuildKind.OriginalImage, Path.Combine(folder.FullPath, "game.iso"));
+
+        Ready ready = Assert.IsType<Ready>(dolphin.Prepare(setup, build, savesFolder: null));
+
+        Assert.Equal(["-e", build.LaunchPath], ready.StartInfo.ArgumentList);
     }
 
     [Fact]

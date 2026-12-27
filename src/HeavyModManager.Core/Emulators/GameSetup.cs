@@ -44,6 +44,9 @@ public sealed record GameSetup
     /// <summary>Gets whether the setup uses its own saves folder instead of the emulator's.</summary>
     public bool HasOwnSaves { get; init; }
 
+    /// <summary>Gets whether RetroAchievements is known to have achievements for exactly this disc.</summary>
+    public bool HasAchievements { get; init; }
+
     /// <summary>
     /// Creates a setup for a base without add-ons. Official discs use the emulator's own saves, so the player's existing ones are there.
     /// </summary>
@@ -55,6 +58,10 @@ public sealed record GameSetup
 
         // The files of a known disc are proven to be unedited, even if they came from an extracted folder.
         bool isOfficial = value.IsOfficialRelease();
-        return new(value.Id, value.Disc, value.Manifest, isOriginalDisc: value.IsFromImage || isOfficial || value.HasAchievements(), hasOwnSaves: !isOfficial);
+        bool hasAchievements = value.HasAchievements();
+        return new(value.Id, value.Disc, value.Manifest, isOriginalDisc: value.IsFromImage || isOfficial || hasAchievements, hasOwnSaves: !isOfficial)
+        {
+            HasAchievements = hasAchievements,
+        };
     }
 }

@@ -59,6 +59,26 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ShowsMainWindow_Changed_IsRememberedWithoutLosingOtherSettings()
+    {
+        settings.Save(new() { DataFolder = DataFolder, DolphinPath = "Dolphin.exe" });
+
+        viewModel.Dolphin.ShowsMainWindow = true;
+
+        Assert.Equal(new() { DataFolder = DataFolder, DolphinPath = "Dolphin.exe", ShowsDolphinWindow = true }, settings.Load());
+    }
+
+    [Fact]
+    public void ExplainDolphinWindow_ShowsBothChoices()
+    {
+        viewModel.ExplainDolphinWindowCommand.Execute(null);
+
+        string message = Assert.IsType<MessageViewModel>(dialog).Message;
+        Assert.Contains(Strings.SettingsDolphinGameOnly, message, StringComparison.Ordinal);
+        Assert.Contains(Strings.SettingsDolphinFull, message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OpenDataFolder_OpensIt()
     {
         viewModel.OpenDataFolderCommand.Execute(null);

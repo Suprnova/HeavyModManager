@@ -6,7 +6,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HeavyModManager.App.Bases;
+using HeavyModManager.App.Emulators;
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Settings;
 using HeavyModManager.App.Shell;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
@@ -80,6 +82,27 @@ public sealed class MainWindowTests : IDisposable
         Assert.Equal(Strings.WhereIsDolphinTitle, viewModel.Dialog!.Title);
         HyperlinkButton link = window.GetVisualDescendants().OfType<HyperlinkButton>().Single(button => button.IsEffectivelyVisible);
         Assert.Equal("dolphin-emu.org", link.NavigateUri!.Host);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task DolphinWindowChoice_Clicked_ChangesTheSetting()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+        NavItem item = viewModel.SecondaryItems.Single(item => item.Page is SettingsViewModel);
+        DolphinLocation dolphin = ((SettingsViewModel)item.Page).Dolphin;
+        viewModel.NavigateCommand.Execute(item);
+        Dispatcher.UIThread.RunJobs();
+        RadioButton[] choices = [.. window.GetVisualDescendants().OfType<RadioButton>()];
+        Assert.Equal([true, false], choices.Select(choice => choice.IsChecked));
+
+        choices[1].MouseClick();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(dolphin.ShowsMainWindow);
+
+        choices[0].MouseClick();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(dolphin.ShowsMainWindow);
         window.Close();
     }
 

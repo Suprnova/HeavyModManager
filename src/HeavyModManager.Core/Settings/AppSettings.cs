@@ -16,6 +16,11 @@ public sealed record AppSettings
     /// The full path of Dolphin's executable, or <see langword="null"/> if the player hasn't chosen it yet.
     /// </summary>
     public string? DolphinPath { get; init; }
+
+    /// <summary>
+    /// Whether Dolphin's main window opens with a game, instead of only the game.
+    /// </summary>
+    public bool ShowsDolphinWindow { get; init; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]

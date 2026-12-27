@@ -24,6 +24,25 @@
                                                  Text="{Binding Dolphin.Path, TargetNullValue={x:Static lang:Strings.SettingsNotChosen}}" />
                         </StackPanel>
                     </DockPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="title" Text="{x:Static lang:Strings.SettingsDolphinWindow}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Margin="16,0,0,0"
+                                    Theme="{StaticResource TonalButton}"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static lang:Strings.SettingsDolphinWindowHelp}"
+                                    Command="{Binding ExplainDolphinWindowCommand}" />
+                            <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
+                                <RadioButton GroupName="DolphinWindow"
+                                             Content="{x:Static lang:Strings.SettingsDolphinGameOnly}"
+                                             IsChecked="{Binding !Dolphin.ShowsMainWindow}" />
+                                <RadioButton GroupName="DolphinWindow"
+                                             Content="{x:Static lang:Strings.SettingsDolphinFull}"
+                                             IsChecked="{Binding Dolphin.ShowsMainWindow}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
