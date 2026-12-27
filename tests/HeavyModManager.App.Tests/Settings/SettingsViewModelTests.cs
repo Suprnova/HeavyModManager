@@ -18,12 +18,13 @@ public sealed class SettingsViewModelTests : IDisposable
     private Toast? toast;
     private DialogViewModel? dialog;
     private string? reopened;
+    private string? opened;
 
     public SettingsViewModelTests()
     {
         repository = new(DataFolder, "about this folder", DisplayNames.GetDefaultName);
         settings = new(Path.Combine(folder.FullPath, "settings.json"));
-        viewModel = new(repository, DataFolder, new(), settings, () => { }, () => { }, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
+        viewModel = new(repository, DataFolder, new(), settings, () => { }, path => opened = path, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
     }
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
@@ -31,6 +32,14 @@ public sealed class SettingsViewModelTests : IDisposable
     private string NewFolder => Path.Combine(folder.FullPath, "new");
 
     public void Dispose() => folder.Dispose();
+
+    [Fact]
+    public void OpenDataFolder_OpensIt()
+    {
+        viewModel.OpenDataFolderCommand.Execute(null);
+
+        Assert.Equal(DataFolder, opened);
+    }
 
     [Fact]
     public async Task ChooseFolder_FolderWithOtherFiles_AsksAboutANewOneInside()

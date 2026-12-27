@@ -37,7 +37,7 @@ internal sealed partial class MainViewModel : ObservableObject
         bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
-        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, OpenLogs, ShowToast, ShowDialog, reopen);
+        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, TryOpenFolder, ShowToast, ShowDialog, reopen);
         bases.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BasesViewModel.IsBusy))
@@ -171,18 +171,18 @@ internal sealed partial class MainViewModel : ObservableObject
     {
         // A dialog that can't be closed is still needed, and says how it ended itself.
         if (Dialog is null or { CanClose: true })
-            ShowDialog(new MessageViewModel(Strings.UnexpectedErrorTitle, Strings.UnexpectedErrorMessage, Strings.OpenLogs, OpenLogs, Strings.DialogClose));
+            ShowDialog(new MessageViewModel(Strings.UnexpectedErrorTitle, Strings.UnexpectedErrorMessage, Strings.OpenLogs, () => TryOpenFolder(Log.Folder), Strings.DialogClose));
     }
 
-    private void OpenLogs()
+    private void TryOpenFolder(string path)
     {
         try
         {
-            OpenFolder(Log.Folder);
+            OpenFolder(path);
         }
         catch (Exception exception) when (exception is IOException or Win32Exception)
         {
-            Log.Error("Couldn't open the logs.", exception);
+            Log.Error($"Couldn't open \"{path}\".", exception);
             ShowToast(new(DisplayNames.Format(Strings.OpenFolderFailed, exception.Message), ToastKind.Error));
         }
     }

@@ -105,6 +105,9 @@
   <data name="SettingsFolderTitle" xml:space="preserve">
     <value>Games and mods folder</value>
   </data>
+  <data name="SettingsOpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
   <data name="SettingsMoveFolder" xml:space="preserve">
     <value>Move</value>
   </data>

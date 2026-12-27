@@ -9,13 +9,19 @@
         <StackPanel Margin="28" MaxWidth="840" Spacing="32">
             <Border Classes="card">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Margin="16,0,0,0"
-                            Theme="{StaticResource TonalButton}"
-                            VerticalAlignment="Center"
-                            IsEnabled="{Binding CanMove}"
-                            Content="{x:Static lang:Strings.SettingsMoveFolder}"
-                            Click="MoveFolder" />
+                    <StackPanel DockPanel.Dock="Right"
+                                Margin="16,0,0,0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Spacing="8">
+                        <Button Theme="{StaticResource TonalButton}"
+                                Content="{x:Static lang:Strings.SettingsOpenFolder}"
+                                Command="{Binding OpenDataFolderCommand}" />
+                        <Button Theme="{StaticResource TonalButton}"
+                                IsEnabled="{Binding CanMove}"
+                                Content="{x:Static lang:Strings.SettingsMoveFolder}"
+                                Click="MoveFolder" />
+                    </StackPanel>
                     <StackPanel Spacing="4">
                         <TextBlock Classes="headline" Text="{x:Static lang:Strings.SettingsFolderTitle}" />
                         <SelectableTextBlock Classes="mono muted path" Text="{Binding DataFolder}" />
