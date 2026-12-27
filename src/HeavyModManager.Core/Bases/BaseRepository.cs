@@ -103,7 +103,7 @@ public sealed class BaseRepository
     }
 
     /// <summary>
-    /// Checks whether every file of a base is there, or can be restored from the base's folder. This changes nothing and doesn't wait for other changes to the data folder.
+    /// Checks whether every file of a base is there, or can be restored from the folder of a base that has it. This changes nothing and doesn't wait for other changes to the data folder.
     /// </summary>
     /// <remarks>
     /// It only looks at sizes. <see cref="VerifyAsync"/> finds files whose contents are wrong, and deletes them, so they're missing from then on.
@@ -113,12 +113,13 @@ public sealed class BaseRepository
     public bool IsComplete(Base value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return value.Manifest.Entries
-            .GroupBy(file => file.Value, file => file.Key)
-            .All(paths => paths
-                .Select(name => Path.Combine(basesFolder, value.Id, name))
-                .Prepend(store.GetPath(paths.Key.Hash))
-                .Any(file => ObjectStore.HasSize(file, paths.Key.Size)));
+        Lazy<IReadOnlyList<Base>> bases = new(() => Load().Bases);
+        return value.Manifest.Entries.Values
+            .Distinct()
+            .All(entry => FindCopies(value, entry, bases)
+                .Select(copy => copy.File)
+                .Prepend(store.GetPath(entry.Hash))
+                .Any(file => ObjectStore.HasSize(file, entry.Size)));
     }
 
     /// <summary>
@@ -281,12 +282,13 @@ public sealed class BaseRepository
     private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         List<string> lost = [];
+        Lazy<IReadOnlyList<Base>> bases = new(() => Load().Bases);
         IGrouping<ManifestEntry, string>[] objects = [.. value.Manifest.Entries.GroupBy(file => file.Value, file => file.Key)];
         Reporter reporter = new(progress, objects.Sum(paths => paths.Key.Size));
         foreach (IGrouping<ManifestEntry, string> paths in objects)
         {
             if (!await store.CheckAsync(paths.Key, isThorough, cancellationToken).ConfigureAwait(false)
-                && !await RestoreAsync(value.Id, paths, cancellationToken).ConfigureAwait(false))
+                && !await RestoreAsync(value, paths.Key, bases, cancellationToken).ConfigureAwait(false))
             {
                 lost.AddRange(paths);
             }
@@ -297,12 +299,12 @@ public sealed class BaseRepository
         return lost;
     }
 
-    // The base's folder can still hold the contents of an object that's gone.
-    private async Task<bool> RestoreAsync(string id, IGrouping<ManifestEntry, string> paths, CancellationToken cancellationToken)
+    // The folder of any base that has the file can still hold the contents of an object that's gone.
+    private async Task<bool> RestoreAsync(Base value, ManifestEntry entry, Lazy<IReadOnlyList<Base>> bases, CancellationToken cancellationToken)
     {
-        foreach (string file in paths.Select(name => Path.Combine(basesFolder, id, name)).Where(File.Exists))
+        foreach ((_, _, string file) in FindCopies(value, entry, bases).Where(copy => File.Exists(copy.File)))
         {
-            if (!await ObjectStore.HasContentsAsync(file, paths.Key.Hash, cancellationToken).ConfigureAwait(false))
+            if (!await ObjectStore.HasContentsAsync(file, entry.Hash, cancellationToken).ConfigureAwait(false))
                 continue;
 
             using FileStream contents = File.OpenRead(file);
@@ -311,6 +313,21 @@ public sealed class BaseRepository
         }
 
         return false;
+    }
+
+    // The base's own folder comes first, because the others are only read if they're needed.
+    private IEnumerable<(string Id, string Name, string File)> FindCopies(Base value, ManifestEntry entry, Lazy<IReadOnlyList<Base>> bases)
+    {
+        foreach (string name in FindNames(value))
+            yield return (value.Id, name, Path.Combine(basesFolder, value.Id, name));
+
+        foreach (Base other in bases.Value.Where(other => other.Id != value.Id))
+        {
+            foreach (string name in FindNames(other))
+                yield return (other.Id, name, Path.Combine(basesFolder, other.Id, name));
+        }
+
+        IEnumerable<string> FindNames(Base owner) => owner.Manifest.Entries.Where(file => file.Value == entry).Select(file => file.Key);
     }
 
     private async Task<ImportResult> ImportAsync(IDisc disc, string fileName, IProgress<FileProgress>? progress, CancellationToken cancellationToken)

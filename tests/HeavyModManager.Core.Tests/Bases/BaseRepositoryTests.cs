@@ -219,6 +219,21 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckAsync_LostFileThatAnotherBaseHas_IsRestoredFromItsFolder()
+    {
+        Base imported = await ImportNewAsync(image);
+        Base other = await ImportNewAsync(OtherImage);
+        File.Delete(LevelObject(imported));
+        File.Delete(LevelPath(imported));
+        Assert.True(repository.IsComplete(imported));
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [], lost: []);
+
+        Assert.Equal([4, 5], await File.ReadAllBytesAsync(LevelPath(imported), TestContext.Current.CancellationToken));
+        Assert.True(repository.IsComplete(other));
+    }
+
+    [Fact]
     public async Task IsComplete_TruncatedObject_IsFalse()
     {
         Base imported = await ImportNewAsync(image);
@@ -975,6 +990,10 @@ public sealed class BaseRepositoryTests : IDisposable
     private string BootPath(Base value) => Path.Combine(FolderPath(value), "files", "boot.HIP");
 
     private string BootObject(Base value) => store.GetPath(value.Manifest.Entries["files/boot.HIP"].Hash);
+
+    private string LevelPath(Base value) => Path.Combine(FolderPath(value), "files", "b1", "b101.HIP");
+
+    private string LevelObject(Base value) => store.GetPath(value.Manifest.Entries["files/b1/b101.HIP"].Hash);
 
     private string DiscPath(string name) => Path.Combine(folder.FullPath, name);
 
