@@ -13,11 +13,32 @@ internal static class GameCubeHeader
     /// <summary>The size of <c>boot.bin</c>, the disc's header.</summary>
     public const int BootSize = 0x440;
 
+    /// <summary>The offset of <c>apploader.img</c> on a disc.</summary>
+    public const int ApploaderOffset = 0x2440;
+
+    /// <summary>The size of the header of <c>apploader.img</c>.</summary>
+    public const int ApploaderHeaderSize = 0x20;
+
+    /// <summary>The offset of the <c>main.dol</c> offset field in <c>boot.bin</c>.</summary>
+    public const int BootDolOffset = 0x420;
+
+    /// <summary>The offset of the <c>fst.bin</c> offset field in <c>boot.bin</c>.</summary>
+    public const int BootFileTableOffset = 0x424;
+
+    /// <summary>The offset of the <c>fst.bin</c> size field in <c>boot.bin</c>.</summary>
+    public const int BootFileTableSize = 0x428;
+
+    /// <summary>The largest <c>fst.bin</c> that's accepted. Real ones take a few tens of kilobytes.</summary>
+    public const uint MaxFileTableSize = 1024 * 1024;
+
     /// <summary>The size of the header of <c>main.dol</c>, the game's executable.</summary>
     public const int DolHeaderSize = 0x100;
 
     /// <summary>How much of a disc <see cref="IsDisc"/> needs.</summary>
     public const int MagicEnd = 0x20;
+
+    /// <summary>The five system files of a GameCube disc.</summary>
+    public static readonly string[] SystemFiles = ["sys/boot.bin", "sys/bi2.bin", "sys/apploader.img", "sys/main.dol", "sys/fst.bin"];
 
     private const uint Magic = 0xC2339F3D;
 

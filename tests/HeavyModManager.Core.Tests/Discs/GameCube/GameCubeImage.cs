@@ -20,6 +20,11 @@ internal sealed class GameCubeImage
     /// The disc's files and folders in order, without the root. A folder has no contents, and an end instead: the index of the entry after its last one.
     /// </param>
     public GameCubeImage(params (string Name, byte[]? Contents, int End)[] table)
+        : this(zeroDolPadding: false, table)
+    {
+    }
+
+    public GameCubeImage(bool zeroDolPadding, params (string Name, byte[]? Contents, int End)[] table)
     {
         data = new byte[FilesOffset + table.Sum(entry => entry.Contents?.Length ?? 0)];
         "GQPE78"u8.CopyTo(data);
@@ -37,7 +42,8 @@ internal sealed class GameCubeImage
         Write(DolOffset + 0x1C, 0x120);
         Write(DolOffset + 0xAC, 0x20);
         data.AsSpan(DolOffset + 0x100, DolSize - 0x100).Fill(0xAA);
-        data.AsSpan(DolOffset + DolSize, 0x20).Fill(0xFF);
+        if (!zeroDolPadding)
+            data.AsSpan(DolOffset + DolSize, 0x20).Fill(0xFF);
 
         int namesOffset = FileTableOffset + ((table.Length + 1) * 12);
         int nameOffset = 0;

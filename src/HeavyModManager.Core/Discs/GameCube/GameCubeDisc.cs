@@ -1,8 +1,6 @@
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Games;
-using HeavyModManager.Core.Storage;
 using Microsoft.Win32.SafeHandles;
-using System.Text;
 
 namespace HeavyModManager.Core.Discs.GameCube;
 
@@ -14,13 +12,6 @@ namespace HeavyModManager.Core.Discs.GameCube;
 /// </remarks>
 public sealed class GameCubeDisc : IDisc
 {
-    private const int ApploaderOffset = 0x2440;
-    private const int ApploaderHeaderSize = 0x20;
-    private const int FileTableEntrySize = 12;
-
-    // Real tables take a few tens of kilobytes.
-    private const uint MaxFileTableSize = 1024 * 1024;
-
     private readonly SafeFileHandle image;
     private readonly long imageSize;
 
@@ -32,23 +23,23 @@ public sealed class GameCubeDisc : IDisc
         byte[] boot = Read(0, GameCubeHeader.BootSize);
         Id = GameCubeHeader.ReadId(boot);
 
-        uint dolOffset = GameCubeHeader.ReadUInt32(boot, 0x420);
-        uint fileTableOffset = GameCubeHeader.ReadUInt32(boot, 0x424);
-        uint fileTableSize = GameCubeHeader.ReadUInt32(boot, 0x428);
-        if (fileTableSize > MaxFileTableSize)
+        uint dolOffset = GameCubeHeader.ReadUInt32(boot, GameCubeHeader.BootDolOffset);
+        uint fileTableOffset = GameCubeHeader.ReadUInt32(boot, GameCubeHeader.BootFileTableOffset);
+        uint fileTableSize = GameCubeHeader.ReadUInt32(boot, GameCubeHeader.BootFileTableSize);
+        if (fileTableSize > GameCubeHeader.MaxFileTableSize)
             throw new InvalidDataException($"The disc's file table claims to have {fileTableSize} bytes.");
 
-        byte[] apploader = Read(ApploaderOffset, ApploaderHeaderSize);
-        long apploaderSize = (long)ApploaderHeaderSize + GameCubeHeader.ReadUInt32(apploader, 0x14) + GameCubeHeader.ReadUInt32(apploader, 0x18);
+        byte[] apploader = Read(GameCubeHeader.ApploaderOffset, GameCubeHeader.ApploaderHeaderSize);
+        long apploaderSize = (long)GameCubeHeader.ApploaderHeaderSize + GameCubeHeader.ReadUInt32(apploader, 0x14) + GameCubeHeader.ReadUInt32(apploader, 0x18);
 
         Files =
         [
             CreateFile("sys/boot.bin", 0, GameCubeHeader.BootSize),
-            CreateFile("sys/bi2.bin", GameCubeHeader.BootSize, ApploaderOffset - GameCubeHeader.BootSize),
-            CreateFile("sys/apploader.img", ApploaderOffset, apploaderSize),
+            CreateFile("sys/bi2.bin", GameCubeHeader.BootSize, GameCubeHeader.ApploaderOffset - GameCubeHeader.BootSize),
+            CreateFile("sys/apploader.img", GameCubeHeader.ApploaderOffset, apploaderSize),
             CreateFile("sys/main.dol", dolOffset, GameCubeHeader.GetDolSize(Read(dolOffset, GameCubeHeader.DolHeaderSize))),
             CreateFile("sys/fst.bin", fileTableOffset, fileTableSize),
-            .. ReadFileTable(Read(fileTableOffset, (int)fileTableSize)),
+            .. GameCubeFileTable.Parse(Read(fileTableOffset, (int)fileTableSize)).Select(entry => CreateFile(entry.Path, entry.Offset, entry.Size)),
         ];
 
         // Files that overlap could claim far more contents than the image has.
@@ -95,54 +86,6 @@ public sealed class GameCubeDisc : IDisc
     /// Closes the image.
     /// </summary>
     public void Dispose() => image.Dispose();
-
-    // The table lists a folder's contents right after it, and the folder records where they end.
-    private IEnumerable<DiscFile> ReadFileTable(byte[] table)
-    {
-        if (table.Length < FileTableEntrySize)
-            throw new InvalidDataException($"The disc's file table has only {table.Length} bytes.");
-
-        uint count = GameCubeHeader.ReadUInt32(table, 8);
-        if (count * (long)FileTableEntrySize > table.Length)
-            throw new InvalidDataException($"The disc's file table claims to have {count} entries, but only has {table.Length} bytes.");
-
-        int namesOffset = (int)count * FileTableEntrySize;
-        Stack<(string Path, uint End)> folders = new([("files", count)]);
-        for (int i = 1; i < count; i++)
-        {
-            while (i == folders.Peek().End)
-                folders.Pop();
-
-            int entry = i * FileTableEntrySize;
-            uint typeAndName = GameCubeHeader.ReadUInt32(table, entry);
-            uint offset = GameCubeHeader.ReadUInt32(table, entry + 4);
-            uint sizeOrEnd = GameCubeHeader.ReadUInt32(table, entry + 8);
-            string path = $"{folders.Peek().Path}/{ReadName(table.AsSpan(namesOffset), typeAndName & 0xFFFFFF)}";
-
-            switch (typeAndName >> 24)
-            {
-                case 0:
-                    yield return CreateFile(path, offset, sizeOrEnd);
-                    break;
-                case 1 when sizeOrEnd > i && sizeOrEnd <= folders.Peek().End:
-                    PortablePath.ThrowIfInvalid(path);
-                    folders.Push((path, sizeOrEnd));
-                    break;
-                default:
-                    throw new InvalidDataException($"Entry {i} of the disc's file table, \"{path}\", isn't a file or a folder that fits in its parent.");
-            }
-        }
-    }
-
-    private static string ReadName(ReadOnlySpan<byte> names, uint offset)
-    {
-        if (offset >= names.Length)
-            throw new InvalidDataException($"A name in the disc's file table starts at 0x{offset:X}, after the table's end.");
-
-        ReadOnlySpan<byte> name = names[(int)offset..];
-        int length = name.IndexOf((byte)0);
-        return length >= 0 ? Encoding.Latin1.GetString(name[..length]) : throw new InvalidDataException($"The name at 0x{offset:X} in the disc's file table has no end.");
-    }
 
     private DiscFile CreateFile(string path, long offset, long size)
     {

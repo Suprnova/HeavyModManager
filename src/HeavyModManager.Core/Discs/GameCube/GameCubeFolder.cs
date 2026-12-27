@@ -9,7 +9,6 @@ namespace HeavyModManager.Core.Discs.GameCube;
 public sealed class GameCubeFolder : IDisc
 {
     private static readonly string[] discFolders = ["sys", "files"];
-    private static readonly string[] systemFiles = ["sys/boot.bin", "sys/bi2.bin", "sys/apploader.img", "sys/main.dol", "sys/fst.bin"];
 
     private GameCubeFolder(string folder, byte[] boot)
     {
@@ -24,7 +23,7 @@ public sealed class GameCubeFolder : IDisc
                 .Select(file => CreateFile(Path.GetRelativePath(folder, file.FullName).Replace(Path.DirectorySeparatorChar, '/'), file)),
         ];
 
-        if (systemFiles.Except(Files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
+        if (GameCubeHeader.SystemFiles.Except(Files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
             throw new InvalidDataException($"\"{folder}\" has no \"{missing}\".");
     }
 
