@@ -14,7 +14,8 @@ namespace HeavyModManager.Core.Bases;
 /// <param name="Disc">What the disc's header says it is.</param>
 /// <param name="Manifest">The game's files.</param>
 /// <param name="FileName">The name of the image or folder it was imported from, or <see langword="null"/> if that isn't known.</param>
-public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest Manifest, string? FileName = null)
+/// <param name="IsFromImage">Whether an image of the disc had exactly these files. Those of an extracted folder could have been edited, which can't be noticed.</param>
+public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest Manifest, string? FileName = null, bool IsFromImage = false)
 {
     [GeneratedRegex("^[a-z0-9]+-[a-z0-9]+-[a-z]+-[0-9a-f]{8}$")]
     private static partial Regex IdPattern { get; }
@@ -31,9 +32,10 @@ public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest 
     /// <param name="disc">What the disc's header says it is.</param>
     /// <param name="manifest">The game's files.</param>
     /// <param name="fileName">The name of the image or folder it's imported from.</param>
+    /// <param name="isFromImage">Whether an image of the disc had exactly these files.</param>
     /// <returns>The base.</returns>
     [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "IDs are lower case.")]
-    internal static Base Create(string name, DiscId disc, Manifest manifest, string? fileName = null)
+    internal static Base Create(string name, DiscId disc, Manifest manifest, string? fileName = null, bool isFromImage = false)
     {
         string platform = disc.Platform switch
         {
@@ -43,7 +45,7 @@ public sealed partial record Base(string Id, string Name, DiscId Disc, Manifest 
             _ => throw new ArgumentException("A base needs a known platform.", nameof(disc)),
         };
 
-        return new($"{disc.Game}-{platform}-{disc.Region}-{manifest.Identity.ToString()[..8]}".ToLowerInvariant(), name, disc, manifest, fileName);
+        return new($"{disc.Game}-{platform}-{disc.Region}-{manifest.Identity.ToString()[..8]}".ToLowerInvariant(), name, disc, manifest, fileName, isFromImage);
     }
 }
 

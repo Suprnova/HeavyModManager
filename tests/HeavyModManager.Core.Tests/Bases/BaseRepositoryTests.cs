@@ -1013,6 +1013,87 @@ public sealed class BaseRepositoryTests : IDisposable
         await File.WriteAllTextAsync(path, contents, TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task ImportAsync_ImageSetsIsFromImage_AndFolderDoesNot()
+    {
+        Base fromImage = await ImportNewAsync(image, "disc.iso");
+        string extracted = await ExtractToAsync(fromImage, "extracted-new");
+        await repository.DeleteAsync(fromImage.Id, TestContext.Current.CancellationToken);
+
+        Base fromFolder = Assert.IsType<Imported>(await repository.ImportAsync(extracted, cancellationToken: TestContext.Current.CancellationToken)).Base;
+
+        Assert.True(fromImage.IsFromImage);
+        Assert.False(fromFolder.IsFromImage);
+    }
+
+    [Fact]
+    public async Task ImportAsync_FolderBaseReimportedFromImage_UpdatesIsFromImageAndKeepsNameAndFileName()
+    {
+        Base seed = await ImportNewAsync(image, "seed.iso");
+        string extracted = await ExtractToAsync(seed, "my-folder");
+        await repository.DeleteAsync(seed.Id, TestContext.Current.CancellationToken);
+
+        Base fromFolder = Assert.IsType<Imported>(await repository.ImportAsync(extracted, cancellationToken: TestContext.Current.CancellationToken)).Base;
+        Base renamed = Assert.IsType<Renamed>(await RenameAsync(fromFolder, "Custom Name")).Base;
+
+        AlreadyImported reimported = Assert.IsType<AlreadyImported>(await ImportAsync(image, "other.iso"));
+
+        Assert.True(reimported.Base.IsFromImage);
+        Assert.Equal("Custom Name", reimported.Base.Name);
+        Assert.Equal("my-folder", reimported.Base.FileName);
+        Assert.True(Assert.Single(repository.Load().Bases).IsFromImage);
+
+        // Re-importing from a folder never clears IsFromImage.
+        AlreadyImported fromFolderAgain = Assert.IsType<AlreadyImported>(await repository.ImportAsync(extracted, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(fromFolderAgain.Base.IsFromImage);
+        Assert.True(Assert.Single(repository.Load().Bases).IsFromImage);
+        Assert.Equal(renamed.Id, fromFolderAgain.Base.Id);
+    }
+
+    [Fact]
+    public async Task ImportAsync_DamagedFolderBaseReimportedFromImage_ReturnsRepairedWithIsFromImage()
+    {
+        Base seed = await ImportNewAsync(image, "seed.iso");
+        string extracted = await ExtractToAsync(seed, "folder-damaged");
+        await repository.DeleteAsync(seed.Id, TestContext.Current.CancellationToken);
+
+        Base fromFolder = Assert.IsType<Imported>(await repository.ImportAsync(extracted, cancellationToken: TestContext.Current.CancellationToken)).Base;
+        LoseBoot(fromFolder);
+
+        Repaired repaired = Assert.IsType<Repaired>(await ImportAsync(image, "disc.iso"));
+
+        Assert.True(repaired.Base.IsFromImage);
+        Assert.Equal("folder-damaged", repaired.Base.FileName);
+        Assert.True(Assert.Single(repository.Load().Bases).IsFromImage);
+    }
+
+    [Fact]
+    public async Task Load_OldRecordWithoutIsFromImage_DefaultsToFalse()
+    {
+        Base imported = await ImportNewAsync(image);
+        string json = await ReadRecordAsync(imported);
+        string oldJson = json.Replace(",\r\n    \"isFromImage\": true", "", StringComparison.Ordinal)
+            .Replace(",\n    \"isFromImage\": true", "", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(RecordPath(imported), oldJson, TestContext.Current.CancellationToken);
+
+        Base loaded = Assert.Single(repository.Load().Bases);
+
+        Assert.False(loaded.IsFromImage);
+    }
+
+    private async Task<string> ExtractToAsync(Base value, string name)
+    {
+        string extracted = Path.Combine(folder.FullPath, name);
+        foreach ((string path, ManifestEntry entry) in value.Manifest.Entries)
+        {
+            string file = Path.Combine(extracted, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllBytesAsync(file, await File.ReadAllBytesAsync(store.GetPath(entry.Hash), TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        }
+
+        return extracted;
+    }
+
     private string BootPath(Base value) => Path.Combine(FolderPath(value), "files", "boot.HIP");
 
     private string BootObject(Base value) => store.GetPath(value.Manifest.Entries["files/boot.HIP"].Hash);

@@ -448,7 +448,8 @@ public sealed class BaseRepository
 
         string name = MakeUnique(getDefaultName(await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false), disc.Id), catalog.Bases);
         Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
-        Base imported = Base.Create(name, disc.Id, manifest, fileName);
+        bool isFromImage = disc is GameCubeDisc;
+        Base imported = Base.Create(name, disc.Id, manifest, fileName, isFromImage);
         (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);
         if (reason is UnreadableBaseReason.NewerFormat)
             return new NewerFormat();
@@ -458,6 +459,12 @@ public sealed class BaseRepository
             // The ID holds only part of the identity, so a disc can be made to share one.
             if (existing.Manifest.Identity != manifest.Identity)
                 throw new InvalidDataException($"The disc has the same ID as another base, \"{imported.Id}\".");
+
+            if (isFromImage && !existing.IsFromImage)
+            {
+                existing = existing with { IsFromImage = true };
+                records.Write(existing);
+            }
 
             await CreateFolderAsync(existing).ConfigureAwait(false);
             return damaged.Contains(existing.Id) ? new Repaired(existing) : new AlreadyImported(existing);
