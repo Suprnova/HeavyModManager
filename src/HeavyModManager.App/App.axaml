@@ -23,6 +23,11 @@
             <Setter Property="OverlayInputPassThroughElement" Value="{Binding $parent[Window]}" />
         </Style>
 
+        <Style Selector="MenuFlyoutPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceContainerBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
+        </Style>
+
         <Style Selector="Border.card">
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariantBrush}" />
