@@ -2,11 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using HeavyModManager.App.Behaviors;
+using HeavyModManager.App.Diagnostics;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Onboarding;
 using HeavyModManager.App.Shell;
 using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App;
@@ -24,9 +27,26 @@ internal sealed partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            UnexpectedErrors errors = new(TimeProvider.System);
+            Dispatcher.UIThread.UnhandledException += (_, e) => e.Handled = errors.CanContinue(e.Exception) && TryTellPlayer(desktop.MainWindow);
             desktop.MainWindow = CreateFirstWindow(desktop);
+        }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static bool TryTellPlayer(Window? window)
+    {
+        if (window is not { IsVisible: true })
+            return false;
+
+        if (window.DataContext is MainViewModel main)
+            main.ShowUnexpectedError();
+        else if (window.DataContext is OnboardingViewModel onboarding)
+            onboarding.ShowUnexpectedError();
+
+        return true;
     }
 
     private static Window CreateFirstWindow(IClassicDesktopStyleApplicationLifetime desktop)
@@ -56,8 +76,11 @@ internal sealed partial class App : Application
         window.Opened += async (_, _) => await first.StartAsync();
         return window;
 
-        MainViewModel CreateViewModel(string folder) =>
-            new(new(folder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), folder, locator, settings, Reopen);
+        MainViewModel CreateViewModel(string folder)
+        {
+            Log.Info($"The data folder is \"{folder}\".");
+            return new(new(folder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), folder, locator, settings, Reopen);
+        }
 
         async void Reopen(string folder, Toast moved)
         {

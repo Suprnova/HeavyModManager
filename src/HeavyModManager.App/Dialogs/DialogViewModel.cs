@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using HeavyModManager.App.Lang;
 
 namespace HeavyModManager.App.Dialogs;
 
@@ -13,6 +14,11 @@ internal abstract class DialogViewModel(string title, string? confirmLabel = nul
     public string Title { get; } = title;
 
     public string? ConfirmLabel { get; } = confirmLabel;
+
+    /// <summary>
+    /// What the button that closes the dialog without confirming it says.
+    /// </summary>
+    public virtual string CloseLabel => Strings.DialogCancel;
 
     /// <summary>
     /// Whether the player can close the dialog. One that can't be closed has its own way to end.

@@ -12,6 +12,7 @@ using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Settings;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
@@ -161,6 +162,29 @@ internal sealed partial class MainViewModel : ObservableObject
 
         Toast = toast ?? Toast;
         IsToastOpen = toast is not null;
+    }
+
+    /// <summary>
+    /// Says that something went wrong that nothing in the app expected, and offers the logs.
+    /// </summary>
+    public void ShowUnexpectedError()
+    {
+        // A dialog that can't be closed is still needed, and says how it ended itself.
+        if (Dialog is null or { CanClose: true })
+            ShowDialog(new MessageViewModel(Strings.UnexpectedErrorTitle, Strings.UnexpectedErrorMessage, Strings.OpenLogs, OpenLogs, Strings.DialogClose));
+    }
+
+    private void OpenLogs()
+    {
+        try
+        {
+            OpenFolder(Log.Folder);
+        }
+        catch (Exception exception) when (exception is IOException or Win32Exception)
+        {
+            Log.Error("Couldn't open the logs.", exception);
+            ShowToast(new(DisplayNames.Format(Strings.OpenFolderFailed, exception.Message), ToastKind.Error));
+        }
     }
 
     private void ShowAbout() => CurrentPage = about;

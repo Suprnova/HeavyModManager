@@ -1,6 +1,7 @@
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Creator;
 using HeavyModManager.App.Home;
+using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Shell;
@@ -101,6 +102,14 @@ public sealed class MainViewModelTests : IDisposable
 
         Assert.True(viewModel.IsToastOpen);
         Assert.Contains("needs repair", viewModel.Toast!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShowUnexpectedError_OffersTheLogs()
+    {
+        viewModel.ShowUnexpectedError();
+
+        Assert.Equal(Strings.OpenLogs, viewModel.Dialog!.ConfirmLabel);
     }
 
     [Fact]

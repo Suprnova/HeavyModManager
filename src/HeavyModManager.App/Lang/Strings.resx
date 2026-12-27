@@ -81,6 +81,21 @@
   <data name="SettingsAboutButton" xml:space="preserve">
     <value>About</value>
   </data>
+  <data name="UnexpectedErrorTitle" xml:space="preserve">
+    <value>Something went wrong</value>
+  </data>
+  <data name="UnexpectedErrorMessage" xml:space="preserve">
+    <value>You can keep using Heavy Mod Manager, but restart it if anything looks wrong. The logs have the details.</value>
+  </data>
+  <data name="OpenLogs" xml:space="preserve">
+    <value>Open logs</value>
+  </data>
+  <data name="OnboardingUnexpectedError" xml:space="preserve">
+    <value>Something went wrong. The details are in {0}.</value>
+  </data>
+  <data name="FatalError" xml:space="preserve">
+    <value>Heavy Mod Manager ran into a problem and has to close. The details are in {0}.</value>
+  </data>
   <data name="SettingsFolderTitle" xml:space="preserve">
     <value>Games and mods folder</value>
   </data>

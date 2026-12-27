@@ -33,7 +33,7 @@
                             Spacing="8"
                             IsVisible="{Binding ConfirmLabel, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <Button Theme="{StaticResource TonalButton}"
-                            Content="{x:Static lang:Strings.DialogCancel}"
+                            Content="{Binding CloseLabel}"
                             Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
                     <Button Theme="{StaticResource FilledButton}"
                             Content="{Binding ConfirmLabel}"

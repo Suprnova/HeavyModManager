@@ -49,6 +49,11 @@ internal sealed partial class OnboardingViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
+    /// <summary>
+    /// Says that something went wrong that nothing in the app expected.
+    /// </summary>
+    public void ShowUnexpectedError() => Notice = DisplayNames.Format(Strings.OnboardingUnexpectedError, Log.Folder);
+
     public void Choose(string chosen)
     {
         try

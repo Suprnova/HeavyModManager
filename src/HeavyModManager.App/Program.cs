@@ -15,6 +15,8 @@ internal static class Program
         using LogFile? log = LogFile.TryCreate(Log.Folder);
         Log.File = log;
         Log.Info($"Heavy Mod Manager {BuildInfo.Version} ({BuildInfo.Commit}) on {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, {DateTimeOffset.Now:yyyy-MM-dd zzz}");
+        AppDomain.CurrentDomain.UnhandledException += FatalError.Report;
+        TaskScheduler.UnobservedTaskException += (_, e) => Log.Error("Nothing waited for a task that failed.", e.Exception);
         using TraceLog trace = new();
         Trace.Listeners.Add(trace);
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
