@@ -337,7 +337,7 @@ public sealed class BaseRepository
         }
     }
 
-    private static void ThrowIfNotAName(string id)
+    internal static void ThrowIfNotAName(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
         if (id.Contains('/', StringComparison.Ordinal) || !PortablePath.IsValid(id))
