@@ -1,4 +1,4 @@
-namespace HeavyModManager.App.Bases;
+namespace HeavyModManager.App.Transfers;
 
 /// <summary>
 /// Works out how fast an operation has been going for the last few seconds.

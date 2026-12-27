@@ -1,6 +1,6 @@
-using HeavyModManager.App.Bases;
+using HeavyModManager.App.Transfers;
 
-namespace HeavyModManager.App.Tests.Bases;
+namespace HeavyModManager.App.Tests.Transfers;
 
 public class TransferSpeedTests
 {

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:bases="using:HeavyModManager.App.Bases"
+             xmlns:transfers="using:HeavyModManager.App.Transfers"
              xmlns:lang="using:HeavyModManager.App.Lang"
              x:Class="HeavyModManager.App.Bases.BasesView"
              x:ClassModifier="internal"
@@ -66,19 +67,9 @@
                                                        IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                         </StackPanel>
                                     </DockPanel>
-                                    <DockPanel IsVisible="{Binding IsRunning}">
-                                        <TextBlock DockPanel.Dock="Right"
-                                                   Classes="caption muted"
-                                                   MinWidth="80"
-                                                   TextAlignment="Right"
-                                                   VerticalAlignment="Center"
-                                                   Text="{Binding Speed}" />
-                                        <ProgressBar Maximum="1"
-                                                     VerticalAlignment="Center"
-                                                     AutomationProperties.Name="{Binding Status}"
-                                                     IsIndeterminate="{Binding IsIndeterminate}"
-                                                     Value="{Binding Progress, TargetNullValue=0}" />
-                                    </DockPanel>
+                                    <transfers:TransferProgressView DataContext="{Binding Transfer}"
+                                                                    AutomationProperties.Name="{Binding $parent[Border].((bases:JobViewModel)DataContext).Status}"
+                                                                    IsVisible="{Binding $parent[Border].((bases:JobViewModel)DataContext).IsRunning}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:transfers="using:HeavyModManager.App.Transfers"
+             x:Class="HeavyModManager.App.Transfers.TransferProgressView"
+             x:ClassModifier="internal"
+             x:DataType="transfers:TransferProgress">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Right"
+                   Classes="caption muted"
+                   MinWidth="80"
+                   TextAlignment="Right"
+                   VerticalAlignment="Center"
+                   Text="{Binding Speed}" />
+        <ProgressBar Maximum="1"
+                     VerticalAlignment="Center"
+                     AutomationProperties.Name="{Binding $parent[transfers:TransferProgressView].(AutomationProperties.Name)}"
+                     IsIndeterminate="{Binding IsIndeterminate}"
+                     Value="{Binding Fraction, TargetNullValue=0}" />
+    </DockPanel>
+</UserControl>
