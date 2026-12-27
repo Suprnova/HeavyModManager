@@ -200,6 +200,7 @@ public sealed class BaseRepository
     /// </summary>
     /// <remarks>
     /// Files the player changed in the base's folder are moved to <c>recovered/</c> and replaced. Files the player added stay.
+    /// If a lost file is also in other bases, their damaged copies of it are moved there too, so <see cref="IsComplete"/> is <see langword="false"/> for all of them.
     /// </remarks>
     /// <param name="id">The ID of the base.</param>
     /// <param name="restoreFolder">Whether to make the base's folder again if all of it is gone, instead of returning <see cref="FolderDeleted"/>.</param>
@@ -302,15 +303,23 @@ public sealed class BaseRepository
     // The folder of any base that has the file can still hold the contents of an object that's gone.
     private async Task<bool> RestoreAsync(Base value, ManifestEntry entry, Lazy<IReadOnlyList<Base>> bases, CancellationToken cancellationToken)
     {
-        foreach ((_, _, string file) in FindCopies(value, entry, bases).Where(copy => File.Exists(copy.File)))
+        List<(string Id, string Name, string File)> damaged = [];
+        foreach ((string Id, string Name, string File) copy in FindCopies(value, entry, bases).Where(copy => File.Exists(copy.File)))
         {
-            if (!await ObjectStore.HasContentsAsync(file, entry.Hash, cancellationToken).ConfigureAwait(false))
+            if (!await ObjectStore.HasContentsAsync(copy.File, entry.Hash, cancellationToken).ConfigureAwait(false))
+            {
+                damaged.Add(copy);
                 continue;
+            }
 
-            using FileStream contents = File.OpenRead(file);
+            using FileStream contents = File.OpenRead(copy.File);
             await store.AddAsync(contents, cancellationToken).ConfigureAwait(false);
             return true;
         }
+
+        // The other bases have lost it too. Without this, their damaged copies would make them look complete.
+        foreach ((string id, string name, string file) in damaged.Where(copy => copy.Id != value.Id))
+            GetRecoveredFolder(id).Add(file, name);
 
         return false;
     }

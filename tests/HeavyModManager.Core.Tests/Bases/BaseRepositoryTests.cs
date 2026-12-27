@@ -234,6 +234,32 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task VerifyAsync_DamagedFileThatBasesShare_IsLostAndRepairedForAllOfThem()
+    {
+        Base imported = await ImportNewAsync(image);
+        Base other = await ImportNewAsync(OtherImage);
+        ManifestEntry entry = imported.Manifest.Entries["files/b1/b101.HIP"];
+        string[] links = [LevelPath(imported), LevelPath(other)];
+        File.Delete(LevelObject(imported));
+        await File.WriteAllBytesAsync(LevelObject(imported), [4, 9], TestContext.Current.CancellationToken);
+        ObjectStore.Protect(LevelObject(imported), entry.Hash);
+        foreach (string link in links)
+        {
+            File.Delete(link);
+            new FileInfo(link).CreateAsHardLink(LevelObject(imported));
+        }
+
+        await AssertCheckedAsync(imported, isThorough: true, recovered: [Path.Combine(DataFolder, "recovered", imported.Id, "files", "b1", "b101.HIP")], lost: ["files/b1/b101.HIP"]);
+        Assert.False(repository.IsComplete(imported));
+        Assert.False(repository.IsComplete(other));
+        Assert.True(File.Exists(Path.Combine(DataFolder, "recovered", other.Id, "files", "b1", "b101.HIP")));
+
+        Assert.IsType<Repaired>(await RepairAsync(imported, image));
+        Assert.True(repository.IsComplete(other));
+        await AssertCheckedAsync(other, isThorough: true, recovered: [], lost: []);
+    }
+
+    [Fact]
     public async Task IsComplete_TruncatedObject_IsFalse()
     {
         Base imported = await ImportNewAsync(image);
