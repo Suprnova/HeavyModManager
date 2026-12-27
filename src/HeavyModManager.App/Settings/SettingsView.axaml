@@ -11,13 +11,20 @@
                 <StackPanel Spacing="16">
                     <TextBlock Classes="headline" Text="{x:Static lang:Strings.SettingsEmulatorsTitle}" />
                     <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Margin="16,0,0,0"
-                                VerticalAlignment="Center"
-                                Theme="{StaticResource TonalButton}"
-                                Content="{x:Static lang:Strings.SettingsBrowse}"
-                                AutomationProperties.HelpText="{x:Static lang:Strings.SettingsDolphin}"
-                                Command="{Binding ChooseDolphinCommand}" />
+                        <StackPanel DockPanel.Dock="Right"
+                                    Margin="16,0,0,0"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                            <Button Theme="{StaticResource TonalButton}"
+                                    Content="{x:Static lang:Strings.SettingsOpenDolphin}"
+                                    IsVisible="{Binding Dolphin.Path, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Command="{Binding OpenDolphinCommand}" />
+                            <Button Theme="{StaticResource TonalButton}"
+                                    Content="{x:Static lang:Strings.SettingsBrowse}"
+                                    AutomationProperties.HelpText="{x:Static lang:Strings.SettingsDolphin}"
+                                    Command="{Binding ChooseDolphinCommand}" />
+                        </StackPanel>
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock Classes="title" Text="{x:Static lang:Strings.SettingsDolphin}" />
                             <SelectableTextBlock Classes="mono muted path"

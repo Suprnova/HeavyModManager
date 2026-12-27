@@ -4,6 +4,8 @@ using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Emulators.Dolphin;
 using HeavyModManager.Core.Settings;
+using System.ComponentModel;
+using System.Diagnostics;
 
 namespace HeavyModManager.App.Emulators;
 
@@ -39,6 +41,25 @@ internal sealed partial class DolphinLocation(SettingsFile settings, Func<Task<s
         Path = DolphinEmulator.FindExecutable(chosen);
         Save(settings => settings with { DolphinPath = Path });
         return true;
+    }
+
+    /// <summary>
+    /// Opens Dolphin without a game.
+    /// </summary>
+    public void Open()
+    {
+        if (Path is null)
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(Path) { UseShellExecute = false })?.Dispose();
+        }
+        catch (Win32Exception exception)
+        {
+            Log.Error($"Couldn't open \"{Path}\".", exception);
+            showToast(new(DisplayNames.Format(Strings.DolphinNotOpened, exception.Message), ToastKind.Error));
+        }
     }
 
     partial void OnShowsMainWindowChanged(bool value) => Save(settings => settings with { ShowsDolphinWindow = value });

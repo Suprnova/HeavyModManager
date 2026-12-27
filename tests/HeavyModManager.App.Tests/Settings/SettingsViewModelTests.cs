@@ -69,6 +69,17 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenDolphin_Missing_SaysSo()
+    {
+        picked = Path.Combine(folder.FullPath, "missing", "Dolphin.exe");
+        await viewModel.ChooseDolphinCommand.ExecuteAsync(null);
+
+        viewModel.OpenDolphinCommand.Execute(null);
+
+        Assert.True(toast!.IsError);
+    }
+
+    [Fact]
     public void ExplainDolphinWindow_ShowsBothChoices()
     {
         viewModel.ExplainDolphinWindowCommand.Execute(null);

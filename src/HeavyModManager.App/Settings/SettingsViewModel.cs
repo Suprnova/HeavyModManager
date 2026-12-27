@@ -49,6 +49,9 @@ internal sealed partial class SettingsViewModel(
     private async Task ChooseDolphinAsync() => await Dolphin.ChooseAsync();
 
     [RelayCommand]
+    private void OpenDolphin() => Dolphin.Open();
+
+    [RelayCommand]
     private void ExplainDolphinWindow() => showDialog(new MessageViewModel(Strings.DolphinWindowTitle, Strings.DolphinWindowMessage));
 
     [RelayCommand]
