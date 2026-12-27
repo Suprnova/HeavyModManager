@@ -1,6 +1,8 @@
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Builds;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests.Discs.GameCube;
+using System.Diagnostics;
 
 namespace HeavyModManager.Core.Tests.Bases;
 
@@ -161,6 +163,50 @@ public sealed class DataFolderMoveTests : IDisposable
         Assert.Equal(MoveProblem.InsideItself, repository.CheckMove(Path.Combine(Source, "bases", "new")));
         Assert.Equal(MoveProblem.HasGames, repository.CheckMove(Destination));
         await Assert.ThrowsAsync<ArgumentException>(() => MoveAsync(allowLinks: true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoveAsync_Builds_AreDroppedButNotThePlayersFiles(bool allowLinks)
+    {
+        Base imported = await ImportAsync();
+        BuildRepository builds = new(Source);
+        Build build;
+        using (await DataFolderLock.AcquireAsync(Source, TestContext.Current.CancellationToken))
+            build = await builds.GetOrCreateAsync(imported.Manifest, BuildKind.Folder, cancellationToken: TestContext.Current.CancellationToken);
+
+        await WriteAsync(Path.Combine(build.Folder, "notes.txt"), "added");
+
+        Assert.Equal(new Moved(HasLeftovers: false), await MoveAsync(allowLinks));
+
+        Assert.Equal("added", await ReadAsync(Path.Combine(Destination, "recovered", "builds", $"{build.Key}", "notes.txt")));
+        Assert.False(Directory.Exists(Path.Combine(Destination, "builds")));
+        Assert.False(Directory.Exists(build.Folder));
+    }
+
+    [Fact]
+    public async Task MoveAsync_BuildInUse_ThrowsIOExceptionBeforeDoingAnything()
+    {
+        Base imported = await ImportAsync();
+        BuildRepository builds = new(Source);
+        Build build;
+        using (await DataFolderLock.AcquireAsync(Source, TestContext.Current.CancellationToken))
+            build = await builds.GetOrCreateAsync(imported.Manifest, BuildKind.Folder, cancellationToken: TestContext.Current.CancellationToken);
+
+        using Process emulator = build.Start(OperatingSystem.IsWindows() ? new("ping", ["-n", "30", "127.0.0.1"]) { RedirectStandardOutput = true } : new("sleep", ["30"]));
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() => MoveAsync(allowLinks: false));
+        }
+        finally
+        {
+            emulator.Kill();
+            await emulator.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(Directory.Exists(Destination));
+        Assert.True(Directory.Exists(build.Folder));
     }
 
     private BaseRepository Open(string dataFolder) => new(dataFolder, "about this folder", (title, disc) => title ?? $"{disc.Game}", _ => freeSpace);

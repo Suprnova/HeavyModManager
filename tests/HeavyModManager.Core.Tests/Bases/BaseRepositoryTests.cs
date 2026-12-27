@@ -1,4 +1,5 @@
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Builds;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests.Discs.GameCube;
@@ -1079,6 +1080,22 @@ public sealed class BaseRepositoryTests : IDisposable
         Base loaded = Assert.Single(repository.Load().Bases);
 
         Assert.False(loaded.IsFromImage);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BaseWithBuilds_DeletesItsBuilds()
+    {
+        Base imported = await ImportNewAsync(image);
+        BuildRepository builds = new(DataFolder, image.ToArray().Length * 2, image.ToArray().Length);
+        Build folderBuild;
+        using (await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken))
+            folderBuild = await builds.GetOrCreateAsync(imported.Manifest, BuildKind.Folder, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(Directory.Exists(folderBuild.Folder));
+
+        await repository.DeleteAsync(imported.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(Directory.Exists(folderBuild.Folder));
     }
 
     private async Task<string> ExtractToAsync(Base value, string name)

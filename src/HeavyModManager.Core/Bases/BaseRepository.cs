@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Builds;
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Discs.GameCube;
@@ -16,6 +17,7 @@ public sealed class BaseRepository
     private readonly StagingFolder staging;
     private readonly ObjectStore store;
     private readonly BaseRecords records;
+    private readonly BuildRepository builds;
     private readonly DataFolderReadme readme;
     private readonly Func<string?, DiscId, string> getDefaultName;
     private readonly Func<string, long> getFreeSpace;
@@ -43,6 +45,7 @@ public sealed class BaseRepository
         staging = new(this.dataFolder);
         store = new(this.dataFolder);
         records = new(this.dataFolder, staging);
+        builds = new(this.dataFolder);
         this.readme = new(this.dataFolder, readme, staging);
     }
 
@@ -192,7 +195,7 @@ public sealed class BaseRepository
                 // The record goes last, so a deletion that fails can be tried again.
                 await DeleteFolderAsync(id, records.TryRead(id).Base?.Manifest).ConfigureAwait(false);
                 records.Delete(id);
-                Sweep();
+                await SweepAsync().ConfigureAwait(false);
             },
             cancellationToken);
     }
@@ -235,7 +238,7 @@ public sealed class BaseRepository
     /// <exception cref="IOException">The data folder can't be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The data folder isn't accessible.</exception>
     public Task<bool> CleanUpAsync() =>
-        Task.Run(() =>
+        Task.Run(async () =>
         {
             if (!Directory.Exists(dataFolder))
                 return true;
@@ -246,7 +249,7 @@ public sealed class BaseRepository
 
             staging.Clear();
             readme.UpdateExisting();
-            Sweep();
+            await SweepAsync().ConfigureAwait(false);
             return true;
         });
 
@@ -292,11 +295,16 @@ public sealed class BaseRepository
             async () =>
             {
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+                if (builds.IsAnyInUse())
+                    throw new IOException("A game is running from this data folder. Close it before moving the folder.");
 
                 // From here on, the folders hold nothing that the store doesn't have too, except for the player's own files.
                 IReadOnlyList<Base> bases = Load().Bases;
                 foreach (Base value in bases)
                     await CheckFilesAsync(value, Directory.Exists(Path.Combine(basesFolder, value.Id)), isThorough: false, progress: null, cancellationToken).ConfigureAwait(false);
+
+                // They can be made again. The player's files in them go to recovered/, which is moved.
+                await builds.DeleteUnneededAsync([]).ConfigureAwait(false);
 
                 DataFolderMove move = new(dataFolder, destination, bases);
                 if (await move.CopyAsync(allowLinks, getFreeSpace, switchTo, progress, cancellationToken).ConfigureAwait(false) is { } missing)
@@ -559,7 +567,7 @@ public sealed class BaseRepository
             if (await store.AddAsync(contents, size => reporter.Add(size), cancellationToken).ConfigureAwait(false) != entry)
             {
                 Log.Warn($"The disc, {disc.Id.RawId}, can't repair base {value.Id}, because its \"{file.Path}\" is different.");
-                Sweep();
+                await SweepAsync().ConfigureAwait(false);
                 return new WrongDisc();
             }
         }
@@ -611,11 +619,13 @@ public sealed class BaseRepository
     ];
 
     // Without the records folder, the records were lost rather than deleted by the player in the app.
-    private void Sweep()
+    private async Task SweepAsync()
     {
         if (!records.Exist || Load() is not { Unreadable: [], Bases: var bases })
             return;
 
+        // Their links would keep the deleted files on the drive.
+        await builds.DeleteUnneededAsync(bases.Select(found => found.Manifest)).ConfigureAwait(false);
         store.Sweep(bases.SelectMany(found => found.Manifest.Entries.Values).Select(entry => entry.Hash).ToHashSet());
     }
 
