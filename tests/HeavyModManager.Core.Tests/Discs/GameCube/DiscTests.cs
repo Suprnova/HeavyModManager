@@ -1,9 +1,10 @@
 using HeavyModManager.Core.Discs;
+using HeavyModManager.Core.Discs.GameCube;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using System.Security.Cryptography;
 
-namespace HeavyModManager.Core.Tests.Discs;
+namespace HeavyModManager.Core.Tests.Discs.GameCube;
 
 public sealed class DiscTests : IDisposable
 {
@@ -156,7 +157,7 @@ public sealed class DiscTests : IDisposable
     public async Task TryOpen_ExtractedFolder_MatchesTheImage()
     {
         using GameCubeDisc disc = OpenImage();
-        using FolderDisc extracted = FolderDisc.TryOpen(await ExtractAsync(disc))!;
+        using GameCubeFolder extracted = GameCubeFolder.TryOpen(await ExtractAsync(disc))!;
 
         Assert.Equal(disc.Id, extracted.Id);
         Assert.Equal((await GetManifestAsync(disc)).Identity, (await GetManifestAsync(extracted)).Identity);
@@ -169,7 +170,7 @@ public sealed class DiscTests : IDisposable
         string path = await ExtractAsync(disc);
         await File.AppendAllBytesAsync(Path.Combine(path, "sys", "main.dol"), new byte[0x20], TestContext.Current.CancellationToken);
 
-        using FolderDisc extracted = FolderDisc.TryOpen(path)!;
+        using GameCubeFolder extracted = GameCubeFolder.TryOpen(path)!;
 
         Assert.Equal((await GetManifestAsync(disc)).Identity, (await GetManifestAsync(extracted)).Identity);
     }
@@ -184,7 +185,7 @@ public sealed class DiscTests : IDisposable
         string dol = Path.Combine(path, "sys", "main.dol");
         await File.WriteAllBytesAsync(dol, image.ToArray()[GameCubeImage.DolOffset..(GameCubeImage.DolOffset + size)], TestContext.Current.CancellationToken);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
     [Fact]
@@ -194,7 +195,7 @@ public sealed class DiscTests : IDisposable
         string path = await ExtractAsync(disc);
         await File.WriteAllTextAsync(Path.Combine(path, "notes.txt"), "mine", TestContext.Current.CancellationToken);
 
-        using FolderDisc extracted = FolderDisc.TryOpen(path)!;
+        using GameCubeFolder extracted = GameCubeFolder.TryOpen(path)!;
 
         Assert.Equal(disc.Files.Count, extracted.Files.Count);
     }
@@ -211,7 +212,7 @@ public sealed class DiscTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(path, link))!);
         await Links.CreateAsync(Path.GetFullPath(Path.Combine(path, link)), target);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
     [Fact]
@@ -221,7 +222,7 @@ public sealed class DiscTests : IDisposable
         string path = await ExtractAsync(disc);
         await File.AppendAllBytesAsync(Path.Combine(path, "sys", "boot.bin"), new byte[1], TestContext.Current.CancellationToken);
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
     [Theory]
@@ -233,7 +234,7 @@ public sealed class DiscTests : IDisposable
         string path = await ExtractAsync(disc);
         File.Delete(Path.Combine(path, file));
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
     [Fact]
@@ -243,11 +244,11 @@ public sealed class DiscTests : IDisposable
         string path = await ExtractAsync(disc);
         Directory.Move(Path.Combine(path, "files"), Path.Combine(folder.FullPath, "moved"));
 
-        Assert.Throws<InvalidDataException>(() => FolderDisc.TryOpen(path));
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
     [Fact]
-    public void TryOpen_FolderWithoutADisc_ReturnsNull() => Assert.Null(FolderDisc.TryOpen(folder.FullPath));
+    public void TryOpen_FolderWithoutADisc_ReturnsNull() => Assert.Null(GameCubeFolder.TryOpen(folder.FullPath));
 
     [Theory]
     [InlineData(0)]

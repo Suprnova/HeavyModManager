@@ -1,5 +1,6 @@
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Discs;
+using HeavyModManager.Core.Discs.GameCube;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 
@@ -647,7 +648,7 @@ public sealed class BaseRepository
         return !Path.IsPathRooted(relative) && relative.Split(Path.DirectorySeparatorChar)[0] is not "..";
     }
 
-    private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? FolderDisc.TryOpen(path) : GameCubeDisc.TryOpen(path);
+    private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? GameCubeFolder.TryOpen(path) : GameCubeDisc.TryOpen(path);
 
     private static string GetFileName(string path) => Directory.Exists(path) ? new DirectoryInfo(path).Name : Path.GetFileName(path);
 

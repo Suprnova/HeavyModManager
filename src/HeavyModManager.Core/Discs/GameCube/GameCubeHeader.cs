@@ -3,7 +3,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace HeavyModManager.Core.Discs;
+namespace HeavyModManager.Core.Discs.GameCube;
 
 /// <summary>
 /// Reads the parts of a GameCube disc that its images and extracted folders share.

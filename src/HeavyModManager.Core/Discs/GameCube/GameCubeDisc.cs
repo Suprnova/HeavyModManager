@@ -4,7 +4,7 @@ using HeavyModManager.Core.Storage;
 using Microsoft.Win32.SafeHandles;
 using System.Text;
 
-namespace HeavyModManager.Core.Discs;
+namespace HeavyModManager.Core.Discs.GameCube;
 
 /// <summary>
 /// An uncompressed image of a GameCube disc (ISO or GCM).

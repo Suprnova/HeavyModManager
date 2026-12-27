@@ -3,7 +3,7 @@ using HeavyModManager.App.Onboarding;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Settings;
 using HeavyModManager.Core.Tests;
-using HeavyModManager.Core.Tests.Discs;
+using HeavyModManager.Core.Tests.Discs.GameCube;
 
 namespace HeavyModManager.App.Tests.Onboarding;
 

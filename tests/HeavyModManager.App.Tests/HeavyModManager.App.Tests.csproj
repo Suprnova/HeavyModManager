@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\HeavyModManager.Core.Tests\TempFolder.cs" Link="Core\TempFolder.cs" />
-    <Compile Include="..\HeavyModManager.Core.Tests\Discs\GameCubeImage.cs" Link="Core\GameCubeImage.cs" />
+    <Compile Include="..\HeavyModManager.Core.Tests\Discs\GameCube\GameCubeImage.cs" Link="Core\GameCubeImage.cs" />
   </ItemGroup>
 
   <ItemGroup>

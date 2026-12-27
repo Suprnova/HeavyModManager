@@ -1,5 +1,5 @@
 using HeavyModManager.Core.Diagnostics;
-using HeavyModManager.Core.Discs;
+using HeavyModManager.Core.Discs.GameCube;
 
 namespace HeavyModManager.Core.Tests.Diagnostics;
 

@@ -13,7 +13,7 @@ using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests;
-using HeavyModManager.Core.Tests.Discs;
+using HeavyModManager.Core.Tests.Discs.GameCube;
 
 namespace HeavyModManager.App.Tests.Shell;
 

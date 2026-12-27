@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace HeavyModManager.Core.Tests.Discs;
+namespace HeavyModManager.Core.Tests.Discs.GameCube;
 
 /// <summary>
 /// Builds a tiny GameCube disc image. Its fields can be changed before <see cref="ToArray"/> to damage it.

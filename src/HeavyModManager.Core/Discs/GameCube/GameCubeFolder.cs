@@ -1,17 +1,17 @@
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Games;
 
-namespace HeavyModManager.Core.Discs;
+namespace HeavyModManager.Core.Discs.GameCube;
 
 /// <summary>
 /// A folder that a GameCube disc was extracted into, with its system files in <c>sys/</c> and the game's own in <c>files/</c>.
 /// </summary>
-public sealed class FolderDisc : IDisc
+public sealed class GameCubeFolder : IDisc
 {
     private static readonly string[] discFolders = ["sys", "files"];
     private static readonly string[] systemFiles = ["sys/boot.bin", "sys/bi2.bin", "sys/apploader.img", "sys/main.dol", "sys/fst.bin"];
 
-    private FolderDisc(string folder, byte[] boot)
+    private GameCubeFolder(string folder, byte[] boot)
     {
         if (!Directory.Exists(Path.Combine(folder, "files")))
             throw new InvalidDataException($"\"{folder}\" has no \"files\" folder.");
@@ -41,7 +41,7 @@ public sealed class FolderDisc : IDisc
     /// <returns>The disc, or <see langword="null"/> if the folder isn't an extracted GameCube disc.</returns>
     /// <exception cref="InvalidDataException">The disc is damaged or incomplete, or contains a link.</exception>
     /// <exception cref="IOException">A file can't be read.</exception>
-    public static FolderDisc? TryOpen(string path)
+    public static GameCubeFolder? TryOpen(string path)
     {
         FileInfo file = new(Path.Combine(path, "sys", "boot.bin"));
         if (!file.Exists)

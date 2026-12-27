@@ -1,7 +1,7 @@
 using HeavyModManager.Core.Games;
 using System.Text;
 
-namespace HeavyModManager.Core.Discs;
+namespace HeavyModManager.Core.Discs.GameCube;
 
 /// <summary>
 /// Reads the banner that the GameCube's menu and Dolphin show for a disc.
