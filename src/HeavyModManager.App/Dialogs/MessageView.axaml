@@ -4,5 +4,10 @@
              x:Class="HeavyModManager.App.Dialogs.MessageView"
              x:ClassModifier="internal"
              x:DataType="dialogs:MessageViewModel">
-    <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Message}" />
+    <StackPanel Spacing="16">
+        <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Message}" />
+        <SelectableTextBlock Classes="mono muted path"
+                             Text="{Binding Path}"
+                             IsVisible="{Binding Path, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
 </UserControl>

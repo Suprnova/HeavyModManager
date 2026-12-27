@@ -1,6 +1,70 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:home="using:HeavyModManager.App.Home"
+             xmlns:launching="using:HeavyModManager.App.Launching"
+             xmlns:lang="using:HeavyModManager.App.Lang"
              x:Class="HeavyModManager.App.Home.HomeView"
              x:ClassModifier="internal"
-             x:DataType="home:HomeViewModel" />
+             x:DataType="home:HomeViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="28" MaxWidth="1304" Spacing="16">
+            <Border Classes="card" IsVisible="{Binding IsEmpty}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
+                            Margin="16,0,0,0"
+                            VerticalAlignment="Center"
+                            Theme="{StaticResource FilledButton}"
+                            Content="{x:Static lang:Strings.MissingGameConfirm}"
+                            Command="{Binding ShowBasesCommand}" />
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="headline" Text="{x:Static lang:Strings.HomeEmptyTitle}" />
+                        <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{x:Static lang:Strings.HomeEmptyDescription}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <TextBlock Classes="headline" Text="{x:Static lang:Strings.HomeFullGames}" IsVisible="{Binding !!FullGames.Count}" />
+            <!-- the rounded widths of the cards can add up to a pixel more than the row, which would cut off the last border -->
+            <ItemsControl ItemsSource="{Binding FullGames}" IsVisible="{Binding !!FullGames.Count}" ClipToBounds="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" ColumnSpacing="24" RowSpacing="24" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="launching:GameCard">
+                        <Border Classes="card" Padding="24">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Bottom"
+                                        Margin="0,16,0,0"
+                                        Padding="0,16,0,0"
+                                        BorderBrush="{DynamicResource OutlineVariantBrush}"
+                                        BorderThickness="0,1,0,0">
+                                    <Button HorizontalAlignment="Left"
+                                            Theme="{StaticResource FilledButton}"
+                                            Content="{Binding PlayLabel}"
+                                            AutomationProperties.HelpText="{Binding Name}"
+                                            Command="{Binding $parent[UserControl].((home:HomeViewModel)DataContext).Player.PlayCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Border>
+                                <StackPanel Spacing="8">
+                                    <TextBlock Classes="title" FontSize="18" TextWrapping="Wrap" Text="{Binding Name}" />
+                                    <Border Padding="8,2"
+                                            CornerRadius="11"
+                                            HorizontalAlignment="Left"
+                                            Background="{DynamicResource SecondaryContainerBrush}"
+                                            IsVisible="{Binding HasAchievements}">
+                                        <TextBlock FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource OnSecondaryContainerBrush}"
+                                                   Text="{x:Static lang:Strings.HomeAchievements}" />
+                                    </Border>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,5 +1,6 @@
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Creator;
+using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Home;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
@@ -8,6 +9,7 @@ using HeavyModManager.App.Shell;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
+using HeavyModManager.Core.Settings;
 using HeavyModManager.Core.Tests;
 using HeavyModManager.Core.Tests.Discs.GameCube;
 
@@ -151,6 +153,36 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Play_DolphinMissing_PreparesTheGameAndAsksForDolphin()
+    {
+        string dolphin = Path.Combine(folder.FullPath, "Dolphin.exe");
+        new SettingsFile(Path.Combine(folder.FullPath, "settings.json")).Save(new() { DolphinPath = dolphin });
+        MainViewModel withDolphin = Create();
+        await StartWithAsync("GQPE78", withDolphin);
+        HomeViewModel home = (HomeViewModel)withDolphin.Home.Page;
+
+        await home.Player.PlayCommand.ExecuteAsync(home.FullGames![0]);
+
+        Assert.Equal(dolphin, Assert.IsType<MessageViewModel>(withDolphin.Dialog).Path);
+        Assert.NotEmpty(Directory.GetDirectories(Path.Combine(folder.FullPath, "data", "builds")));
+    }
+
+    [Fact]
+    public async Task Home_ShowsTheSelectedGamesBases()
+    {
+        HomeViewModel home = (HomeViewModel)viewModel.Home.Page;
+        await viewModel.StartAsync();
+        Assert.True(home.IsEmpty);
+
+        await StartWithAsync("GGVE78");
+        await StartWithAsync("GQPE78");
+        Assert.Equal(Game.Movie, Assert.Single(home.FullGames!).Game.Disc.Game);
+
+        viewModel.GamePicker.SelectedGame = viewModel.GamePicker.Games.Single(choice => choice.Value is Game.Bfbb);
+        Assert.Equal(Game.Bfbb, Assert.Single(home.FullGames!).Game.Disc.Game);
+    }
+
+    [Fact]
     public async Task SelectedGame_WithoutABase_OffersToImportItInstead()
     {
         await StartWithAsync("GQPE78");
@@ -221,11 +253,11 @@ public sealed class MainViewModelTests : IDisposable
         Task RemoveAsync(string game) => bases.DeleteCommand.ExecuteAsync(bases.Bases!.Single(card => card.Id.StartsWith(game, StringComparison.Ordinal)));
     }
 
-    private async Task StartWithAsync(string discId)
+    private async Task StartWithAsync(string discId, MainViewModel? started = null)
     {
         string disc = Path.Combine(folder.FullPath, "game.iso");
         await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).WriteId(discId).ToArray(), TestContext.Current.CancellationToken);
         await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
-        await viewModel.StartAsync();
+        await (started ?? viewModel).StartAsync();
     }
 }

@@ -69,6 +69,21 @@ public sealed class MainWindowTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task PlayButton_DolphinNeverChosen_OpensADialogWithADownloadLink()
+    {
+        (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        window.GetVisualDescendants().OfType<Button>().Single(button => Strings.HomePlay.Equals(button.Content)).MouseClick();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Strings.WhereIsDolphinTitle, viewModel.Dialog!.Title);
+        HyperlinkButton link = window.GetVisualDescendants().OfType<HyperlinkButton>().Single(button => button.IsEffectivelyVisible);
+        Assert.Equal("dolphin-emu.org", link.NavigateUri!.Host);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task BaseMenu_Rename_OpensItsDialog()
     {
         (MainWindow window, MainViewModel viewModel) = await ShowWithABaseAsync();

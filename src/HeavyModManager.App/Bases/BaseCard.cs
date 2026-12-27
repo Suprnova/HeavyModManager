@@ -1,4 +1,5 @@
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Launching;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 
@@ -29,6 +30,7 @@ internal sealed class BaseCard
         }
 
         FreedSize = ownBytes is { } freed ? DisplayNames.FormatSize(freed) : null;
+        Game = new(value);
         Id = value.Id;
         Name = value.Name;
         Details = Name.Contains(game, StringComparison.CurrentCultureIgnoreCase) ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
@@ -44,6 +46,11 @@ internal sealed class BaseCard
         Problem = DisplayNames.Explain(value.Reason);
         CanRepair = value.Reason is UnreadableBaseReason.Missing or UnreadableBaseReason.Damaged;
     }
+
+    /// <summary>
+    /// The base as something to play, or <see langword="null"/> if it can't be read.
+    /// </summary>
+    public GameCard? Game { get; }
 
     public string Id { get; }
 

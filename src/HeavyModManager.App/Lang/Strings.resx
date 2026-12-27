@@ -529,11 +529,74 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="OpenFolderFailed" xml:space="preserve">
     <value>The folder can't be opened. {0}</value>
   </data>
+  <data name="HomeFullGames" xml:space="preserve">
+    <value>Full games</value>
+  </data>
+  <data name="HomeEmptyTitle" xml:space="preserve">
+    <value>No full-game mods yet</value>
+  </data>
+  <data name="HomeEmptyDescription" xml:space="preserve">
+    <value>Import an ISO or an extracted folder of one on the Bases page.</value>
+  </data>
+  <data name="HomeAchievements" xml:space="preserve">
+    <value>Achievements</value>
+  </data>
+  <data name="HomePlay" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="HomeStarting" xml:space="preserve">
+    <value>Starting…</value>
+  </data>
+  <data name="PlayFailed" xml:space="preserve">
+    <value>"{0}" couldn't be started. {1}</value>
+  </data>
+  <data name="PlayAlreadyRunning" xml:space="preserve">
+    <value>"{0}" is already running. To start it again, close Dolphin first.</value>
+  </data>
+  <data name="PlaySavesNotSeparate" xml:space="preserve">
+    <value>Dolphin's settings for this game choose where it saves, so "{0}" may share saves with your other games.</value>
+  </data>
+  <data name="PlayRepairTitle" xml:space="preserve">
+    <value>Repair {0}?</value>
+  </data>
+  <data name="PlayRepairMessage" xml:space="preserve">
+    <value>Some of this game's files are missing or damaged. Repair it on the Bases page, then play it again.</value>
+  </data>
+  <data name="PlayGoToSettings" xml:space="preserve">
+    <value>Go to Settings</value>
+  </data>
   <data name="ChooseDolphin" xml:space="preserve">
     <value>Choose Dolphin</value>
   </data>
+  <data name="GetDolphin" xml:space="preserve">
+    <value>Get Dolphin</value>
+  </data>
+  <data name="WhereIsDolphinTitle" xml:space="preserve">
+    <value>Where is Dolphin?</value>
+  </data>
+  <data name="WhereIsDolphinMessage" xml:space="preserve">
+    <value>GameCube games are played with Dolphin Emulator. Choose it on this computer, or download it first.</value>
+  </data>
+  <data name="DolphinMissingTitle" xml:space="preserve">
+    <value>Dolphin can't be found</value>
+  </data>
+  <data name="DolphinMissingMessage" xml:space="preserve">
+    <value>It isn't here anymore. If you moved it, choose it again.</value>
+  </data>
+  <data name="DolphinNotStartedTitle" xml:space="preserve">
+    <value>Dolphin didn't start</value>
+  </data>
+  <data name="DolphinNotStartedMessage" xml:space="preserve">
+    <value>Your computer didn't let Dolphin open.</value>
+  </data>
   <data name="DolphinNotSaved" xml:space="preserve">
     <value>Your Dolphin settings couldn't be saved, so you'll have to choose them again next time. {0}</value>
+  </data>
+  <data name="IllegalFolderTitle" xml:space="preserve">
+    <value>Your games and mods folder needs to move</value>
+  </data>
+  <data name="IllegalFolderMessage" xml:space="preserve">
+    <value>The folder's path has an illegal character (=). Move your games and mods to another folder in Settings.</value>
   </data>
   <data name="SettingsEmulatorsTitle" xml:space="preserve">
     <value>Emulators</value>

@@ -7,11 +7,13 @@ using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Emulators;
 using HeavyModManager.App.Home;
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Launching;
 using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Diagnostics;
+using HeavyModManager.Core.Launching;
 using HeavyModManager.Core.Settings;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -24,6 +26,7 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly BaseRepository repository;
     private readonly AboutViewModel about;
     private readonly BasesViewModel bases;
+    private readonly HomeViewModel home;
     private readonly NavItem basesItem;
     private readonly NavItem settingsItem;
 
@@ -42,22 +45,37 @@ internal sealed partial class MainViewModel : ObservableObject
         Func<Task<string?>> pickDolphin)
     {
         this.repository = repository;
+        GameLauncher launcher = new(dataFolder);
+        DolphinLocation dolphin = new(settings, pickDolphin, ShowToast);
+        GamePlayer player = new(
+            dataFolder,
+            (setup, emulator) => launcher.LaunchAsync(setup, emulator),
+            dolphin,
+            ShowToast,
+            ShowDialog,
+            () => Navigate(basesItem!),
+            () => Navigate(settingsItem!),
+            () => TryOpenFolder(Log.Folder));
         bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
-        DolphinLocation dolphin = new(settings, pickDolphin, ShowToast);
         SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, dolphin, ShowAbout, TryOpenFolder, ShowToast, ShowDialog, reopen);
+        settingsItem = new(Strings.NavSettings, settingsPage);
+        home = new(player, () => Navigate(basesItem));
         bases.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BasesViewModel.IsBusy))
-                settingsPage.CanMove = !bases.IsBusy;
+                settingsPage.CanMove = player.CanPlay = !bases.IsBusy;
             if (e.PropertyName is nameof(BasesViewModel.Owned) && bases.Owned is { } owned)
+            {
                 GamePicker.Update(owned);
+                UpdateHome();
+            }
         };
+        GamePicker.PropertyChanged += (_, _) => UpdateHome();
         about = new(ShowDialog);
-        Home = new(Strings.NavHome, new HomeViewModel());
+        Home = new(Strings.NavHome, home);
         PrimaryItems = [Home, new(Strings.NavLibrary, new LibraryViewModel()), new(Strings.NavCreator, new CreatorViewModel())];
-        settingsItem = new(Strings.NavSettings, settingsPage);
         SecondaryItems = [basesItem, settingsItem];
         Navigate(Home);
     }
@@ -115,6 +133,12 @@ internal sealed partial class MainViewModel : ObservableObject
             Log.Warn("Couldn't clean up the data folder.", exception);
         }
     }
+
+    private void UpdateHome() => home.FullGames = bases.Bases?
+        .Select(card => card.Game)
+        .OfType<GameCard>()
+        .Where(card => !card.Game.IsOfficialRelease() && card.Game.Disc.Game == GamePicker.SelectedGame?.Value && card.Game.Disc.Platform == GamePicker.SelectedPlatform?.Value)
+        .ToArray();
 
     [RelayCommand]
     [MemberNotNull(nameof(SelectedItem), nameof(CurrentPage))]

@@ -35,6 +35,11 @@
                     <Button Theme="{StaticResource TonalButton}"
                             Content="{Binding CloseLabel}"
                             Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).CloseDialogCommand}" />
+                    <HyperlinkButton Theme="{StaticResource TonalButton}"
+                                     Content="{Binding Link.Label}"
+                                     NavigateUri="{Binding Link.Uri}"
+                                     ToolTip.Tip="{Binding Link.Uri}"
+                                     IsVisible="{Binding Link, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <Button Theme="{StaticResource FilledButton}"
                             Content="{Binding ConfirmLabel}"
                             IsEnabled="{Binding CanConfirm}"

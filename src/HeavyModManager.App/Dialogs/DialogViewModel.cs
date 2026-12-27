@@ -21,6 +21,11 @@ internal abstract class DialogViewModel(string title, string? confirmLabel = nul
     public virtual string CloseLabel => Strings.DialogCancel;
 
     /// <summary>
+    /// A web page that helps, or <see langword="null"/> if there's none. Opening it leaves the dialog open.
+    /// </summary>
+    public DialogLink? Link { get; init; }
+
+    /// <summary>
     /// Whether the player can close the dialog. One that can't be closed has its own way to end.
     /// </summary>
     public virtual bool CanClose => true;
@@ -32,3 +37,8 @@ internal abstract class DialogViewModel(string title, string? confirmLabel = nul
 
     public virtual void Confirm() => confirm?.Invoke();
 }
+
+/// <summary>
+/// A button in a dialog that opens a web page.
+/// </summary>
+internal sealed record DialogLink(string Label, Uri Uri);

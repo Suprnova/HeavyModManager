@@ -104,6 +104,8 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="SecondaryContainerBrush" Color="#ADBFFF" />
+                    <SolidColorBrush x:Key="OnSecondaryContainerBrush" Color="#394C85" />
                     <SolidColorBrush x:Key="SuccessContainerBrush" Color="#D3F4D9" />
                     <SolidColorBrush x:Key="OnSuccessContainerBrush" Color="#0B461B" />
                     <SolidColorBrush x:Key="ErrorContainerBrush" Color="#FFDAD6" />
@@ -124,6 +126,8 @@
                     <SolidColorBrush x:Key="OnPrimaryBrush" Color="#002979" />
                     <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#1D5CE6" />
                     <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#E1E6FF" />
+                    <SolidColorBrush x:Key="SecondaryContainerBrush" Color="#34467F" />
+                    <SolidColorBrush x:Key="OnSecondaryContainerBrush" Color="#A4B6F6" />
                     <SolidColorBrush x:Key="SuccessContainerBrush" Color="#0B461B" />
                     <SolidColorBrush x:Key="OnSuccessContainerBrush" Color="#D3F4D9" />
                     <SolidColorBrush x:Key="ErrorContainerBrush" Color="#93000A" />
