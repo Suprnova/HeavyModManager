@@ -96,6 +96,13 @@ public sealed class DataFolderLocator
     }
 
     /// <summary>
+    /// Checks whether a folder is a data folder that has been used.
+    /// </summary>
+    /// <param name="path">The full path of the folder.</param>
+    /// <returns><see langword="true"/> if it is, or <see langword="false"/> if it's another folder or can't be found.</returns>
+    public static bool IsDataFolder(string path) => DataFolderLock.HasBeenUsed(path);
+
+    /// <summary>
     /// Checks whether a folder is a good place for the data folder.
     /// </summary>
     /// <param name="path">The full path of the folder, which doesn't have to exist yet.</param>

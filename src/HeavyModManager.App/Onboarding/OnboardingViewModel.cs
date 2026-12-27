@@ -7,7 +7,7 @@ using HeavyModManager.Core.Settings;
 namespace HeavyModManager.App.Onboarding;
 
 /// <summary>
-/// Asks where the data folder should be, on the first launch or when the saved one can't be found.
+/// Asks where the data folder should be, on the first launch or when the player starts over.
 /// </summary>
 internal sealed partial class OnboardingViewModel : ObservableObject
 {
@@ -17,20 +17,12 @@ internal sealed partial class OnboardingViewModel : ObservableObject
 
     /// <param name="locator">Suggests and checks folders.</param>
     /// <param name="settings">Where the choice is saved.</param>
-    /// <param name="missing">The saved data folder that can't be found, or <see langword="null"/> on the first launch.</param>
     /// <param name="finish">Called with the data folder once it exists and is saved.</param>
-    public OnboardingViewModel(DataFolderLocator locator, SettingsFile settings, string? missing, Action<string> finish)
+    public OnboardingViewModel(DataFolderLocator locator, SettingsFile settings, Action<string> finish)
     {
         this.locator = locator;
         this.settings = settings;
         this.finish = finish;
-        if (missing is not null)
-        {
-            Folder = missing;
-            Notice = Strings.OnboardingMissing;
-            return;
-        }
-
         (Folder, DataFolderProblem? problem) = locator.Suggest();
         Notice = problem switch
         {

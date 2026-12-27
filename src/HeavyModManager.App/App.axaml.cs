@@ -45,6 +45,8 @@ internal sealed partial class App : Application
             main.ShowUnexpectedError();
         else if (window.DataContext is OnboardingViewModel onboarding)
             onboarding.ShowUnexpectedError();
+        else if (window.DataContext is MissingFolderViewModel missing)
+            missing.ShowUnexpectedError();
 
         return true;
     }
@@ -54,18 +56,22 @@ internal sealed partial class App : Application
         DataFolderLocator locator = new();
         SettingsFile settings = SettingsFile.CreateDefault();
         string? saved = settings.Load().DataFolder;
-        if (locator.Find(saved) is { } dataFolder)
-            return CreateMainWindow(dataFolder, locator, settings);
+        return locator.Find(saved) is { } dataFolder ? CreateMainWindow(dataFolder, locator, settings)
+            : saved is null ? CreateOnboarding()
+            : new MissingFolderWindow { DataContext = new MissingFolderViewModel(locator, settings, saved, Open, () => Replace(CreateOnboarding())) };
 
-        OnboardingWindow onboarding = new();
-        onboarding.DataContext = new OnboardingViewModel(locator, settings, saved, chosen =>
+        OnboardingWindow CreateOnboarding() => new() { DataContext = new OnboardingViewModel(locator, settings, Open) };
+
+        void Open(string chosen) => Replace(CreateMainWindow(chosen, locator, settings));
+
+        void Replace(Window next)
         {
             // Shown first, because the app exits when its last window closes.
-            desktop.MainWindow = CreateMainWindow(chosen, locator, settings);
-            desktop.MainWindow.Show();
-            onboarding.Close();
-        });
-        return onboarding;
+            Window? current = desktop.MainWindow;
+            desktop.MainWindow = next;
+            next.Show();
+            current?.Close();
+        }
     }
 
     private static MainWindow CreateMainWindow(string dataFolder, DataFolderLocator locator, SettingsFile settings)

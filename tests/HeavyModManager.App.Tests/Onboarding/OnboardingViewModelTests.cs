@@ -20,7 +20,7 @@ public sealed class OnboardingViewModelTests : IDisposable
     [Fact]
     public void Continue_ChosenFolder_CreatesAndSavesIt()
     {
-        OnboardingViewModel onboarding = Create(missing: null);
+        OnboardingViewModel onboarding = Create();
         onboarding.Choose(DataFolder);
 
         onboarding.ContinueCommand.Execute(null);
@@ -34,9 +34,9 @@ public sealed class OnboardingViewModelTests : IDisposable
     public void Continue_FolderThatCannotBeMade_ExplainsAndStaysOpen()
     {
         string missingDrive = OperatingSystem.IsWindows() ? @"\\?\Volume{00000000-0000-0000-0000-000000000000}\data" : "/proc/data";
-        OnboardingViewModel onboarding = Create(missingDrive);
+        OnboardingViewModel onboarding = Create();
+        onboarding.Choose(missingDrive);
 
-        Assert.Equal(Strings.OnboardingMissing, onboarding.Notice);
         onboarding.ContinueCommand.Execute(null);
 
         Assert.Equal(Strings.OnboardingNotWritable, onboarding.Notice);
@@ -48,7 +48,7 @@ public sealed class OnboardingViewModelTests : IDisposable
     public void Continue_SettingsThatCannotBeSaved_ExplainsAndStaysOpen()
     {
         File.WriteAllText(Path.Combine(folder.FullPath, "settings"), "a file where the folder belongs");
-        OnboardingViewModel onboarding = Create(missing: null);
+        OnboardingViewModel onboarding = Create();
         onboarding.Choose(DataFolder);
 
         onboarding.ContinueCommand.Execute(null);
@@ -57,5 +57,5 @@ public sealed class OnboardingViewModelTests : IDisposable
         Assert.Empty(finished);
     }
 
-    private OnboardingViewModel Create(string? missing) => new(new(), settings, missing, finished.Add);
+    private OnboardingViewModel Create() => new(new(), settings, finished.Add);
 }
