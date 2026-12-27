@@ -10,6 +10,7 @@ using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Settings;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -101,6 +102,7 @@ internal sealed partial class MainViewModel : ObservableObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Leftovers only take up space, and the next start tries again.
+            Log.Warn("Couldn't clean up the data folder.", exception);
         }
     }
 
@@ -154,6 +156,9 @@ internal sealed partial class MainViewModel : ObservableObject
     /// <param name="toast">The message, or <see langword="null"/> to only close the current one.</param>
     public void ShowToast(Toast? toast)
     {
+        if (toast is not null)
+            Log.Info($"Told the player: {toast.Text}");
+
         Toast = toast ?? Toast;
         IsToastOpen = toast is not null;
     }

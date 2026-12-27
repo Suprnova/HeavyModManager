@@ -1,3 +1,5 @@
+using HeavyModManager.Core.Diagnostics;
+
 namespace HeavyModManager.Core.Storage;
 
 /// <summary>
@@ -42,6 +44,7 @@ internal sealed class DataFolderReadme(string dataFolder, string text, StagingFo
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Nothing depends on it, and the next import or start tries again.
+            Log.Warn("Couldn't write README.txt.", exception);
         }
         finally
         {

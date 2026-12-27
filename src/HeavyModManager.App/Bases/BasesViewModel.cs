@@ -4,6 +4,7 @@ using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Games;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -92,6 +93,7 @@ internal sealed partial class BasesViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error("Couldn't list the bases.", exception);
             LoadError = DisplayNames.Format(Strings.BasesLoadFailed, exception.Message);
         }
     }
@@ -126,16 +128,13 @@ internal sealed partial class BasesViewModel(
     /// Checks every file of a base after the jobs that are already waiting.
     /// </summary>
     /// <returns>A task that completes when every job is done.</returns>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     public Task VerifyAsync(BaseCard card)
     {
         showToast(null);
         Enqueue(new VerifyViewModel(card));
         return StartQueueAsync();
     }
-
-    // Not an async command, because that would be disabled while the queue runs.
-    [RelayCommand]
-    private void Verify(BaseCard card) => _ = VerifyAsync(card);
 
     private void Enqueue(JobViewModel job)
     {
@@ -186,6 +185,8 @@ internal sealed partial class BasesViewModel(
                 // The player may have left a batch to itself, so what went wrong stays on the page.
                 if (outcome.IsError && isBatch)
                 {
+                    // The toast won't say why.
+                    Log.Info($"\"{next.Name}\" failed: {outcome.Text}");
                     next.Fail(outcome.Text);
                     outcome = new(DisplayNames.Format(next.Text.FailedToast, next.Name), ToastKind.Error);
                 }
@@ -208,6 +209,7 @@ internal sealed partial class BasesViewModel(
     {
         try
         {
+            Log.Info($"{job.GetType().Name} started for \"{job.Name}\".");
             Task<Toast> running = job.RunAsync(repository);
             await Task.WhenAny(running, Task.Delay(showDelay, CancellationToken.None));
             if (!running.IsCompleted)
@@ -217,13 +219,14 @@ internal sealed partial class BasesViewModel(
             await LoadAsync();
             return outcome;
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"{job.GetType().Name} failed for \"{job.Name}\".", exception);
+            return new(DisplayNames.Format(job.Text.Exception, exception.Message), ToastKind.Error);
+        }
         catch (OperationCanceledException)
         {
             return new(job.Text.Cancelled, ToastKind.Info);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return new(DisplayNames.Format(job.Text.Exception, exception.Message), ToastKind.Error);
         }
     }
 
@@ -251,6 +254,7 @@ internal sealed partial class BasesViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
         {
+            Log.Error($"Couldn't open the folder of base {card.Id}.", exception);
             toast = new(DisplayNames.Format(Strings.OpenFolderFailed, exception.Message), ToastKind.Error);
         }
 
@@ -279,6 +283,7 @@ internal sealed partial class BasesViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error($"Couldn't rename base {card.Id}.", exception);
             error = exception.Message;
         }
 
@@ -315,6 +320,7 @@ internal sealed partial class BasesViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error($"Couldn't remove base {card.Id}.", exception);
             toast = new(DisplayNames.Format(Strings.RemoveBaseFailed, card.Name, exception.Message), ToastKind.Error);
         }
 

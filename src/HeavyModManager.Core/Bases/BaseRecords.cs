@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Storage;
 using System.Text.Json;
 
@@ -31,6 +32,7 @@ internal sealed class BaseRecords(string dataFolder, StagingFolder staging)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"Couldn't open the record of base {id}.", exception);
             return (null, UnreadableBaseReason.ReadFailed);
         }
     }
@@ -53,12 +55,16 @@ internal sealed class BaseRecords(string dataFolder, StagingFolder staging)
                 return (null, UnreadableBaseReason.NewerFormat);
 
             file.Position = 0;
-            return JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord) is { FormatVersion: BaseRecord.CurrentFormatVersion } record && record.Base.Id == id
-                ? (record.Base, null)
-                : (null, UnreadableBaseReason.Damaged);
+            BaseRecord? record = JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord);
+            if (record is { FormatVersion: BaseRecord.CurrentFormatVersion } && record.Base.Id == id)
+                return (record.Base, null);
+
+            Log.Warn($"The record of base {id} is damaged: it has format {record?.FormatVersion} and is for base {record?.Base.Id}.");
+            return (null, UnreadableBaseReason.Damaged);
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
+            Log.Warn($"The record of base {id} is damaged.", exception);
             return (null, UnreadableBaseReason.Damaged);
         }
     }

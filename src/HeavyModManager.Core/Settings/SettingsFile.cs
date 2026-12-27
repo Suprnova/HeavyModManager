@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using System.Text.Json;
 
 namespace HeavyModManager.Core.Settings;
@@ -20,6 +21,9 @@ public sealed class SettingsFile(string path)
     /// <returns>The settings, or the defaults if the file is missing, damaged or can't be read.</returns>
     public AppSettings Load()
     {
+        if (!File.Exists(path))
+            return new();
+
         try
         {
             using FileStream file = File.OpenRead(path);
@@ -27,6 +31,7 @@ public sealed class SettingsFile(string path)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {
+            Log.Warn("Couldn't read the settings, so the defaults are used.", exception);
             return new();
         }
     }

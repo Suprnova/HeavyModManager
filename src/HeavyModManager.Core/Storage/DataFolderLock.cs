@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using Microsoft.Win32.SafeHandles;
 
 namespace HeavyModManager.Core.Storage;
@@ -47,8 +48,15 @@ public sealed class DataFolderLock : IDisposable
     public static async Task<DataFolderLock> AcquireAsync(string dataFolder, CancellationToken cancellationToken = default)
     {
         DataFolderLock? acquired;
+        bool isWaiting = false;
         while ((acquired = TryAcquire(dataFolder)) is null)
+        {
+            if (!isWaiting)
+                Log.Info($"Waiting for another change to \"{dataFolder}\" to finish.");
+
+            isWaiting = true;
             await Task.Delay(retryInterval, cancellationToken).ConfigureAwait(false);
+        }
 
         return acquired;
     }

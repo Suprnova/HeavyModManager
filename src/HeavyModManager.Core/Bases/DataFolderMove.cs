@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Storage;
 
 namespace HeavyModManager.Core.Bases;
@@ -135,6 +136,7 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Info($"The files will be copied, because they can't be linked: {exception.Message}");
             return false;
         }
         finally
@@ -156,8 +158,9 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
             created.Add(file);
             return true;
         }
-        catch (IOException)
+        catch (IOException exception)
         {
+            Log.Warn($"Couldn't link \"{name}\", so it will be copied.", exception);
             return false;
         }
     }
@@ -231,6 +234,7 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"Couldn't delete the empty folders in \"{folder}\".", exception);
         }
     }
 }

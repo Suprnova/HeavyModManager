@@ -1,3 +1,5 @@
+using HeavyModManager.Core.Diagnostics;
+
 namespace HeavyModManager.Core.Storage;
 
 /// <summary>
@@ -127,9 +129,10 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
         {
             new FileInfo(file).CreateAsHardLink(store.GetPath(hash));
         }
-        catch (IOException)
+        catch (IOException exception)
         {
             // The drive has no hard links, or the object has as many as NTFS allows.
+            Log.Warn($"Couldn't link \"{file}\", so it will be copied.", exception);
             string stagedPath = staging.GetNewPath();
             try
             {

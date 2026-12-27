@@ -35,6 +35,13 @@ internal static class GameCubeHeader
     public static bool IsDisc(ReadOnlySpan<byte> start) => start.Length >= MagicEnd && ReadUInt32(start, 0x1C) is Magic;
 
     /// <summary>
+    /// Explains for the log why <see cref="IsDisc"/> refused data. The first bytes usually tell what kind of file it is.
+    /// </summary>
+    public static string DescribeStart(ReadOnlySpan<byte> start) => start.Length < MagicEnd
+        ? $"it has only {start.Length} bytes."
+        : $"it starts with {Convert.ToHexString(start[..8])}, and has {ReadUInt32(start, 0x1C):X8} at 0x1C instead of {Magic:X8}.";
+
+    /// <summary>
     /// Identifies a disc.
     /// </summary>
     /// <param name="boot">The contents of <c>boot.bin</c>.</param>
@@ -42,7 +49,7 @@ internal static class GameCubeHeader
     public static DiscId ReadId(ReadOnlySpan<byte> boot)
     {
         if (boot.Length != BootSize || boot[..6].ContainsAnyExcept(idCharacters))
-            throw new InvalidDataException("The disc's header is damaged.");
+            throw new InvalidDataException($"The disc's header has {boot.Length} bytes, and its game ID is {Convert.ToHexString(boot[..Math.Min(boot.Length, 6)])}.");
 
         string rawId = Encoding.ASCII.GetString(boot[..6]);
         return new(GetGame(rawId, discNumber: boot[6]), Platform.GameCube, GetRegion(rawId), Revision: boot[7], rawId);

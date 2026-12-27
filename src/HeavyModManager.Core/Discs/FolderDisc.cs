@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Games;
 
 namespace HeavyModManager.Core.Discs;
@@ -44,12 +45,20 @@ public sealed class FolderDisc : IDisc
     {
         FileInfo file = new(Path.Combine(path, "sys", "boot.bin"));
         if (!file.Exists)
+        {
+            Log.Warn($"\"{path}\" isn't an extracted GameCube disc: it has no \"sys/boot.bin\".");
             return null;
+        }
+
         if (file.Length is not GameCubeHeader.BootSize)
-            throw new InvalidDataException($"\"{file.FullName}\" is damaged.");
+            throw new InvalidDataException($"\"{file.FullName}\" has {file.Length} bytes instead of {GameCubeHeader.BootSize}.");
 
         byte[] boot = File.ReadAllBytes(file.FullName);
-        return GameCubeHeader.IsDisc(boot) ? new(path, boot) : null;
+        if (GameCubeHeader.IsDisc(boot))
+            return new(path, boot);
+
+        Log.Warn($"\"{file.FullName}\" isn't from a GameCube disc: {GameCubeHeader.DescribeStart(boot)}");
+        return null;
     }
 
     /// <summary>
@@ -97,6 +106,6 @@ public sealed class FolderDisc : IDisc
         byte[] header = new byte[GameCubeHeader.DolHeaderSize];
         using FileStream stream = file.OpenRead();
         long size = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length ? GameCubeHeader.GetDolSize(header) : long.MaxValue;
-        return size <= file.Length ? size : throw new InvalidDataException($"\"{file.FullName}\" is incomplete.");
+        return size <= file.Length ? size : throw new InvalidDataException($"\"{file.FullName}\" has {file.Length} bytes, but its header needs {(size == long.MaxValue ? GameCubeHeader.DolHeaderSize : size)}.");
     }
 }

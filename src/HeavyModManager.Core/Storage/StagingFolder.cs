@@ -1,3 +1,5 @@
+using HeavyModManager.Core.Diagnostics;
+
 namespace HeavyModManager.Core.Storage;
 
 /// <summary>
@@ -47,6 +49,7 @@ internal sealed class StagingFolder(string dataFolder)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn("The data folder's drive has no hard links.", exception);
             return false;
         }
         finally
@@ -67,6 +70,7 @@ internal sealed class StagingFolder(string dataFolder)
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"Couldn't delete \"{file}\".", exception);
         }
     }
 }

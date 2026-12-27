@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HeavyModManager.App.Lang;
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App.Onboarding;
@@ -62,6 +63,7 @@ internal sealed partial class OnboardingViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error($"Couldn't use \"{chosen}\" as the data folder.", exception);
             Folder = chosen;
             Notice = Strings.OnboardingNotWritable;
         }
@@ -83,6 +85,7 @@ internal sealed partial class OnboardingViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error($"Couldn't set up \"{Folder}\" as the data folder.", exception);
             Notice = exception.Message;
             return;
         }

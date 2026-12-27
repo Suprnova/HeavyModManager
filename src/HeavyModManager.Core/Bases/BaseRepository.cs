@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
@@ -323,6 +324,7 @@ public sealed class BaseRepository
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"Couldn't delete the old folder of base {value.Id}.", exception);
         }
     }
 
@@ -360,7 +362,14 @@ public sealed class BaseRepository
         IReadOnlyList<string> recovered = hasFolder
             ? await GetFolder(value.Id).RepairAsync(value.Manifest, GetRecoveredFolder(value.Id), isThorough, cancellationToken).ConfigureAwait(false)
             : [];
+        LogFiles($"Files in the folder of base {value.Id} were changed, and moved to \"recovered\"", recovered);
         return new(recovered, lost);
+    }
+
+    private static void LogFiles(string problem, IReadOnlyList<string> files)
+    {
+        if (files.Count > 0)
+            Log.Warn($"{problem} ({files.Count}): {string.Join(", ", files.Take(20))}{(files.Count > 20 ? ", ..." : "")}");
     }
 
     private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
@@ -380,6 +389,7 @@ public sealed class BaseRepository
             reporter.Add(paths.Key.Size);
         }
 
+        LogFiles($"Base {value.Id} has missing or damaged files", lost);
         return lost;
     }
 
@@ -471,14 +481,18 @@ public sealed class BaseRepository
                     if (disc is null)
                         return new UnsupportedFormat();
                     if (disc.Id.Game is Game.Unknown)
+                    {
+                        Log.Warn($"\"{path}\" is a disc of an unsupported game, {disc.Id.RawId}.");
                         return new NotAGame();
+                    }
 
                     // Checks every path before anything is stored. The hashes aren't known yet.
                     _ = new Manifest(disc.Files.Select(file => KeyValuePair.Create(file.Path, new ManifestEntry(default, file.Size))));
                     return await use(disc).ConfigureAwait(false);
                 }
-                catch (InvalidDataException)
+                catch (InvalidDataException exception)
                 {
+                    Log.Warn($"\"{path}\" is damaged.", exception);
                     return new Damaged();
                 }
             },
@@ -499,9 +513,12 @@ public sealed class BaseRepository
             entries.Add(file.Path, await ObjectStore.HashAsync(contents, cancellationToken).ConfigureAwait(false));
         }
 
-        return Base.Create(fileName, disc.Id, new(entries)).Id == id
-            ? await ImportAsync(disc, fileName, progress, cancellationToken).ConfigureAwait(false)
-            : new WrongDisc();
+        string discId = Base.Create(fileName, disc.Id, new(entries)).Id;
+        if (discId == id)
+            return await ImportAsync(disc, fileName, progress, cancellationToken).ConfigureAwait(false);
+
+        Log.Warn($"\"{fileName}\" can't repair base {id}, because it's base {discId}.");
+        return new WrongDisc();
     }
 
     private async Task<ImportResult> RestoreAsync(Base value, IDisc disc, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
@@ -515,8 +532,12 @@ public sealed class BaseRepository
                 .Select(paths => (paths.Key, paths.Select(path => files.GetValueOrDefault(path)).FirstOrDefault(file => file?.Size == paths.Key.Size))),
         ];
 
-        if (sources.Any(source => source.File is null))
+        int unavailable = sources.Count(source => source.File is null);
+        if (unavailable > 0)
+        {
+            Log.Warn($"The disc, {disc.Id.RawId}, can't repair base {value.Id}, because it doesn't have {unavailable} of the {sources.Length} lost files in the right size.");
             return new WrongDisc();
+        }
 
         long total = sources.Sum(source => source.Entry.Size);
         long missing = total - getFreeSpace(dataFolder);
@@ -529,6 +550,7 @@ public sealed class BaseRepository
             using Stream contents = file!.OpenRead();
             if (await store.AddAsync(contents, size => reporter.Add(size), cancellationToken).ConfigureAwait(false) != entry)
             {
+                Log.Warn($"The disc, {disc.Id.RawId}, can't repair base {value.Id}, because its \"{file.Path}\" is different.");
                 Sweep();
                 return new WrongDisc();
             }
@@ -601,6 +623,7 @@ public sealed class BaseRepository
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"Couldn't make the folder of base {value.Id}.", exception);
         }
     }
 

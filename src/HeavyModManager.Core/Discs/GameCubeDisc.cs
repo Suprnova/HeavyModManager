@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using Microsoft.Win32.SafeHandles;
@@ -35,7 +36,7 @@ public sealed class GameCubeDisc : IDisc
         uint fileTableOffset = GameCubeHeader.ReadUInt32(boot, 0x424);
         uint fileTableSize = GameCubeHeader.ReadUInt32(boot, 0x428);
         if (fileTableSize > MaxFileTableSize)
-            throw Damaged();
+            throw new InvalidDataException($"The disc's file table claims to have {fileTableSize} bytes.");
 
         byte[] apploader = Read(ApploaderOffset, ApploaderHeaderSize);
         long apploaderSize = (long)ApploaderHeaderSize + GameCubeHeader.ReadUInt32(apploader, 0x14) + GameCubeHeader.ReadUInt32(apploader, 0x18);
@@ -51,8 +52,9 @@ public sealed class GameCubeDisc : IDisc
         ];
 
         // Files that overlap could claim far more contents than the image has.
-        if (Files.Sum(file => file.Size) > imageSize)
-            throw Damaged();
+        long total = Files.Sum(file => file.Size);
+        if (total > imageSize)
+            throw new InvalidDataException($"The disc's files claim to have {total} bytes, but the image has {imageSize}.");
     }
 
     /// <inheritdoc/>
@@ -78,6 +80,7 @@ public sealed class GameCubeDisc : IDisc
             if (GameCubeHeader.IsDisc(start.AsSpan(0, read)))
                 return new(image);
 
+            Log.Warn($"\"{path}\" isn't a GameCube disc image: {GameCubeHeader.DescribeStart(start.AsSpan(0, read))}");
             image.Dispose();
             return null;
         }
@@ -97,11 +100,11 @@ public sealed class GameCubeDisc : IDisc
     private IEnumerable<DiscFile> ReadFileTable(byte[] table)
     {
         if (table.Length < FileTableEntrySize)
-            throw Damaged();
+            throw new InvalidDataException($"The disc's file table has only {table.Length} bytes.");
 
         uint count = GameCubeHeader.ReadUInt32(table, 8);
         if (count * (long)FileTableEntrySize > table.Length)
-            throw Damaged();
+            throw new InvalidDataException($"The disc's file table claims to have {count} entries, but only has {table.Length} bytes.");
 
         int namesOffset = (int)count * FileTableEntrySize;
         Stack<(string Path, uint End)> folders = new([("files", count)]);
@@ -126,7 +129,7 @@ public sealed class GameCubeDisc : IDisc
                     folders.Push((path, sizeOrEnd));
                     break;
                 default:
-                    throw Damaged();
+                    throw new InvalidDataException($"Entry {i} of the disc's file table, \"{path}\", isn't a file or a folder that fits in its parent.");
             }
         }
     }
@@ -134,11 +137,11 @@ public sealed class GameCubeDisc : IDisc
     private static string ReadName(ReadOnlySpan<byte> names, uint offset)
     {
         if (offset >= names.Length)
-            throw Damaged();
+            throw new InvalidDataException($"A name in the disc's file table starts at 0x{offset:X}, after the table's end.");
 
         ReadOnlySpan<byte> name = names[(int)offset..];
         int length = name.IndexOf((byte)0);
-        return length >= 0 ? Encoding.Latin1.GetString(name[..length]) : throw Damaged();
+        return length >= 0 ? Encoding.Latin1.GetString(name[..length]) : throw new InvalidDataException($"The name at 0x{offset:X} in the disc's file table has no end.");
     }
 
     private DiscFile CreateFile(string path, long offset, long size)
@@ -159,8 +162,6 @@ public sealed class GameCubeDisc : IDisc
     private void CheckRange(long offset, long size)
     {
         if (offset + size > imageSize)
-            throw Damaged();
+            throw new InvalidDataException($"The disc has {size} bytes at 0x{offset:X}, but the image ends at 0x{imageSize:X}.");
     }
-
-    private static InvalidDataException Damaged() => new("The disc image is damaged or incomplete.");
 }

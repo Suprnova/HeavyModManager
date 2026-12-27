@@ -4,6 +4,7 @@ using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App.Settings;
@@ -68,6 +69,7 @@ internal sealed partial class SettingsViewModel(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Error($"Couldn't use \"{chosen}\" as the data folder.", exception);
             showToast(new(Strings.OnboardingNotWritable, ToastKind.Error));
         }
     }
@@ -82,6 +84,7 @@ internal sealed partial class SettingsViewModel(
         Toast toast;
         try
         {
+            Log.Info($"Moving the data folder to \"{folder}\".");
             MoveResult result = await repository.MoveAsync(
                 folder, () => settings.Save(settings.Load() with { DataFolder = folder }), move.Transfer.Start(), move.CancellationToken);
             toast = result switch
@@ -96,13 +99,14 @@ internal sealed partial class SettingsViewModel(
                 return;
             }
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Couldn't move the data folder to \"{folder}\".", exception);
+            toast = new(DisplayNames.Format(Strings.MoveFailed, exception.Message), ToastKind.Error);
+        }
         catch (OperationCanceledException)
         {
             toast = new(Strings.MoveCancelled, ToastKind.Info);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            toast = new(DisplayNames.Format(Strings.MoveFailed, exception.Message), ToastKind.Error);
         }
 
         showDialog(null);

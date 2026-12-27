@@ -1,3 +1,4 @@
+using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Storage;
 
 namespace HeavyModManager.Core.Settings;
@@ -127,6 +128,7 @@ public sealed class DataFolderLocator
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            Log.Warn($"\"{path}\" isn't writable.", exception);
             return false;
         }
     }
