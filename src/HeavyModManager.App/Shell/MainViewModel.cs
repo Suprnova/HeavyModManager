@@ -4,6 +4,7 @@ using HeavyModManager.App.About;
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Creator;
 using HeavyModManager.App.Dialogs;
+using HeavyModManager.App.Emulators;
 using HeavyModManager.App.Home;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Library;
@@ -31,13 +32,21 @@ internal sealed partial class MainViewModel : ObservableObject
     /// <param name="locator">Checks folders that the data folder could move to.</param>
     /// <param name="settings">Where the data folder is saved.</param>
     /// <param name="reopen">Replaces this with a new one for another data folder, and shows a message.</param>
-    public MainViewModel(BaseRepository repository, string dataFolder, DataFolderLocator locator, SettingsFile settings, Action<string, Toast> reopen)
+    /// <param name="pickDolphin">Asks the player for Dolphin, and returns <see langword="null"/> if they cancel.</param>
+    public MainViewModel(
+        BaseRepository repository,
+        string dataFolder,
+        DataFolderLocator locator,
+        SettingsFile settings,
+        Action<string, Toast> reopen,
+        Func<Task<string?>> pickDolphin)
     {
         this.repository = repository;
         bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
-        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, TryOpenFolder, ShowToast, ShowDialog, reopen);
+        DolphinLocation dolphin = new(settings, pickDolphin, ShowToast);
+        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, dolphin, ShowAbout, TryOpenFolder, ShowToast, ShowDialog, reopen);
         bases.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(BasesViewModel.IsBusy))

@@ -19,6 +19,13 @@ public sealed class DolphinEmulatorTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
+    public void FindExecutable_MacAppBundle_ReturnsTheExecutableInside() =>
+        Assert.Equal(Path.Combine("Dolphin.app", "Contents", "MacOS", "Dolphin"), DolphinEmulator.FindExecutable("Dolphin.app/"));
+
+    [Fact]
+    public void FindExecutable_File_ReturnsIt() => Assert.Equal(ExePath, DolphinEmulator.FindExecutable(ExePath));
+
+    [Fact]
     public void Prepare_FolderBuildWithOwnSavesAndUserFolder_ProducesExpectedArguments()
     {
         CreateExe();

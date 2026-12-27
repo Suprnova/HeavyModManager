@@ -7,6 +7,7 @@ using HeavyModManager.App.Behaviors;
 using HeavyModManager.App.Diagnostics;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Onboarding;
+using HeavyModManager.App.Pickers;
 using HeavyModManager.App.Shell;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Diagnostics;
@@ -85,7 +86,7 @@ internal sealed partial class App : Application
         MainViewModel CreateViewModel(string folder)
         {
             Log.Info($"The data folder is \"{folder}\".");
-            return new(new(folder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), folder, locator, settings, Reopen);
+            return new(new(folder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), folder, locator, settings, Reopen, () => DolphinPicker.PickAsync(window));
         }
 
         async void Reopen(string folder, Toast moved)

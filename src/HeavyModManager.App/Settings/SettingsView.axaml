@@ -8,6 +8,26 @@
     <ScrollViewer>
         <StackPanel Margin="28" MaxWidth="840" Spacing="32">
             <Border Classes="card">
+                <StackPanel Spacing="16">
+                    <TextBlock Classes="headline" Text="{x:Static lang:Strings.SettingsEmulatorsTitle}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right"
+                                Margin="16,0,0,0"
+                                VerticalAlignment="Center"
+                                Theme="{StaticResource TonalButton}"
+                                Content="{x:Static lang:Strings.SettingsBrowse}"
+                                AutomationProperties.HelpText="{x:Static lang:Strings.SettingsDolphin}"
+                                Command="{Binding ChooseDolphinCommand}" />
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Classes="title" Text="{x:Static lang:Strings.SettingsDolphin}" />
+                            <SelectableTextBlock Classes="mono muted path"
+                                                 Text="{Binding Dolphin.Path, TargetNullValue={x:Static lang:Strings.SettingsNotChosen}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right"
                                 Margin="16,0,0,0"

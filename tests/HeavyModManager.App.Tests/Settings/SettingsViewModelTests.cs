@@ -19,12 +19,13 @@ public sealed class SettingsViewModelTests : IDisposable
     private DialogViewModel? dialog;
     private string? reopened;
     private string? opened;
+    private string? picked;
 
     public SettingsViewModelTests()
     {
         repository = new(DataFolder, "about this folder", DisplayNames.GetDefaultName);
         settings = new(Path.Combine(folder.FullPath, "settings.json"));
-        viewModel = new(repository, DataFolder, new(), settings, () => { }, path => opened = path, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
+        viewModel = new(repository, DataFolder, new(), settings, new(settings, () => Task.FromResult(picked), shown => toast = shown), () => { }, path => opened = path, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
     }
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
@@ -32,6 +33,30 @@ public sealed class SettingsViewModelTests : IDisposable
     private string NewFolder => Path.Combine(folder.FullPath, "new");
 
     public void Dispose() => folder.Dispose();
+
+    [Fact]
+    public async Task ChooseDolphin_File_ShowsAndRemembersIt()
+    {
+        settings.Save(new() { DataFolder = DataFolder });
+        picked = "Dolphin.exe";
+
+        await viewModel.ChooseDolphinCommand.ExecuteAsync(null);
+
+        Assert.Equal(picked, viewModel.Dolphin.Path);
+        Assert.Equal(new() { DataFolder = DataFolder, DolphinPath = picked }, settings.Load());
+    }
+
+    [Fact]
+    public async Task ChooseDolphin_SettingsNotWritable_SaysSoAndStillUsesIt()
+    {
+        Directory.CreateDirectory(Path.Combine(folder.FullPath, "settings.json.new"));
+        picked = "Dolphin.exe";
+
+        await viewModel.ChooseDolphinCommand.ExecuteAsync(null);
+
+        Assert.Equal(picked, viewModel.Dolphin.Path);
+        Assert.True(toast!.IsError);
+    }
 
     [Fact]
     public void OpenDataFolder_OpensIt()

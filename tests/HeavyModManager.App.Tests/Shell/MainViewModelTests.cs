@@ -23,8 +23,11 @@ public sealed class MainViewModelTests : IDisposable
     {
         string dataFolder = Path.Combine(folder.FullPath, "data");
         repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
-        viewModel = new(repository, dataFolder, new(), new(Path.Combine(folder.FullPath, "settings.json")), (_, _) => { });
+        viewModel = Create();
     }
+
+    private MainViewModel Create() => new(
+        repository, Path.Combine(folder.FullPath, "data"), new(), new(Path.Combine(folder.FullPath, "settings.json")), (_, _) => { }, () => Task.FromResult<string?>(null));
 
     public void Dispose() => folder.Dispose();
 

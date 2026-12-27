@@ -529,4 +529,22 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
   <data name="OpenFolderFailed" xml:space="preserve">
     <value>The folder can't be opened. {0}</value>
   </data>
+  <data name="ChooseDolphin" xml:space="preserve">
+    <value>Choose Dolphin</value>
+  </data>
+  <data name="DolphinNotSaved" xml:space="preserve">
+    <value>Your Dolphin settings couldn't be saved, so you'll have to choose them again next time. {0}</value>
+  </data>
+  <data name="SettingsEmulatorsTitle" xml:space="preserve">
+    <value>Emulators</value>
+  </data>
+  <data name="SettingsDolphin" xml:space="preserve">
+    <value>GameCube · Dolphin</value>
+  </data>
+  <data name="SettingsBrowse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="SettingsNotChosen" xml:space="preserve">
+    <value>Not chosen yet</value>
+  </data>
 </root>

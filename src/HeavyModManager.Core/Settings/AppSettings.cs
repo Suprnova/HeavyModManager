@@ -11,6 +11,11 @@ public sealed record AppSettings
     /// The full path of the data folder, or <see langword="null"/> if the player hasn't chosen one yet.
     /// </summary>
     public string? DataFolder { get; init; }
+
+    /// <summary>
+    /// The full path of Dolphin's executable, or <see langword="null"/> if the player hasn't chosen it yet.
+    /// </summary>
+    public string? DolphinPath { get; init; }
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]

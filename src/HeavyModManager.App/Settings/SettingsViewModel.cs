@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HeavyModManager.App.Dialogs;
+using HeavyModManager.App.Emulators;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
@@ -16,6 +17,7 @@ namespace HeavyModManager.App.Settings;
 /// <param name="dataFolder">The data folder.</param>
 /// <param name="locator">Checks folders.</param>
 /// <param name="settings">Where the data folder is saved.</param>
+/// <param name="dolphin">Where Dolphin is.</param>
 /// <param name="showAbout">Opens the About page.</param>
 /// <param name="openFolder">Opens a folder, or says why it can't be opened.</param>
 /// <param name="showToast">Shows a message.</param>
@@ -26,6 +28,7 @@ internal sealed partial class SettingsViewModel(
     string dataFolder,
     DataFolderLocator locator,
     SettingsFile settings,
+    DolphinLocation dolphin,
     Action showAbout,
     Action<string> openFolder,
     Action<Toast?> showToast,
@@ -34,11 +37,16 @@ internal sealed partial class SettingsViewModel(
 {
     public string DataFolder { get; } = dataFolder;
 
+    public DolphinLocation Dolphin { get; } = dolphin;
+
     /// <summary>
     /// Whether the data folder can be moved. It can't while games are being imported or checked.
     /// </summary>
     [ObservableProperty]
     public partial bool CanMove { get; set; } = true;
+
+    [RelayCommand]
+    private async Task ChooseDolphinAsync() => await Dolphin.ChooseAsync();
 
     [RelayCommand]
     private void ShowAbout() => showAbout();

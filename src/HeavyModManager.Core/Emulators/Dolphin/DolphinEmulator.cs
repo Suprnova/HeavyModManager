@@ -42,6 +42,17 @@ public sealed class DolphinEmulator : IEmulator
         this.paths = paths;
     }
 
+    /// <summary>
+    /// Finds the executable of the Dolphin that the player chose. On macOS that's an app bundle, which is a folder.
+    /// </summary>
+    /// <param name="chosen">The path of the executable or the bundle.</param>
+    /// <returns>The path of the executable.</returns>
+    public static string FindExecutable(string chosen)
+    {
+        string path = Path.TrimEndingDirectorySeparator(chosen);
+        return path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? Path.Combine(path, "Contents", "MacOS", "Dolphin") : path;
+    }
+
     /// <inheritdoc/>
     public string Id => "dolphin";
 
