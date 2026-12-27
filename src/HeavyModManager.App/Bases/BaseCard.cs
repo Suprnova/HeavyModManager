@@ -31,6 +31,7 @@ internal sealed class BaseCard
 
         FreedSize = ownBytes is { } freed ? DisplayNames.FormatSize(freed) : null;
         Game = new(value);
+        CanPlay = isComplete;
         Id = value.Id;
         Name = value.Name;
         Details = Name.Contains(game, StringComparison.CurrentCultureIgnoreCase) ? disc : DisplayNames.Format(Strings.BasesDetailsWithGame, game, disc);
@@ -51,6 +52,11 @@ internal sealed class BaseCard
     /// The base as something to play, or <see langword="null"/> if it can't be read.
     /// </summary>
     public GameCard? Game { get; }
+
+    /// <summary>
+    /// Whether all of its files are there to play it.
+    /// </summary>
+    public bool CanPlay { get; }
 
     public string Id { get; }
 

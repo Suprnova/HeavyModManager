@@ -56,7 +56,7 @@ internal sealed partial class MainViewModel : ObservableObject
             () => Navigate(basesItem!),
             () => Navigate(settingsItem!),
             () => TryOpenFolder(Log.Folder));
-        bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
+        bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder, player);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
         SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, dolphin, ShowAbout, TryOpenFolder, ShowToast, ShowDialog, reopen);

@@ -120,6 +120,10 @@
                                                 ToolTip.Tip="{x:Static lang:Strings.BasesMore}">
                                             <Button.Flyout>
                                                 <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuItem Header="{x:Static lang:Strings.HomePlay}"
+                                                              IsVisible="{Binding CanPlay}"
+                                                              Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).Player.PlayCommand}"
+                                                              CommandParameter="{Binding Game}" />
                                                     <MenuItem Header="{x:Static lang:Strings.BasesOpenFolder}"
                                                               IsVisible="{Binding IsReadable}"
                                                               Command="{Binding $parent[UserControl].((bases:BasesViewModel)DataContext).OpenFolderCommand}"
@@ -152,6 +156,18 @@
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource OnErrorContainerBrush}"
                                                            Text="{x:Static lang:Strings.BasesIncomplete}" />
+                                            </Border>
+                                            <Border DockPanel.Dock="Right"
+                                                    Margin="8,0,0,0"
+                                                    Padding="8,2"
+                                                    CornerRadius="11"
+                                                    VerticalAlignment="Center"
+                                                    Background="{DynamicResource SecondaryContainerBrush}"
+                                                    IsVisible="{Binding Game.HasAchievements, FallbackValue=False}">
+                                                <TextBlock FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource OnSecondaryContainerBrush}"
+                                                           Text="{x:Static lang:Strings.HomeAchievements}" />
                                             </Border>
                                             <TextBlock Classes="title" FontSize="18" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
                                         </DockPanel>

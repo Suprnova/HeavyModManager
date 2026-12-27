@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Launching;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Diagnostics;
@@ -15,7 +16,7 @@ namespace HeavyModManager.App.Bases;
 /// Lists the imported games, and imports more.
 /// </summary>
 internal sealed partial class BasesViewModel(
-    BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog, Action<string> openFolder) : ObservableObject
+    BaseRepository repository, string dataFolder, Action<Toast?> showToast, Action<DialogViewModel> showDialog, Action<string> openFolder, GamePlayer player) : ObservableObject
 {
     private static readonly TimeSpan showDelay = TimeSpan.FromMilliseconds(300);
 
@@ -23,6 +24,8 @@ internal sealed partial class BasesViewModel(
     private long? totalBytes;
 
     public string DataFolder { get; } = dataFolder;
+
+    public GamePlayer Player { get; } = player;
 
     /// <summary>
     /// What <see cref="DataFolder"/> is, with the size of the games in it if that's known.

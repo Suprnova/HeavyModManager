@@ -2,6 +2,7 @@ using Avalonia.Headless.XUnit;
 using HeavyModManager.App.Bases;
 using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
+using HeavyModManager.App.Tests.Launching;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
@@ -22,7 +23,7 @@ public sealed class BasesViewModelTests : IDisposable
     private DialogViewModel? dialog;
     private string? opened;
 
-    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder", DisplayNames.GetDefaultName), DataFolder, shown => toast = shown, shown => dialog = shown, path => opened = path);
+    public BasesViewModelTests() => bases = new(new(DataFolder, "about this folder", DisplayNames.GetDefaultName), DataFolder, shown => toast = shown, shown => dialog = shown, path => opened = path, TestPlayer.Create());
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
@@ -32,7 +33,7 @@ public sealed class BasesViewModelTests : IDisposable
     public async Task ImportAsync_UnexpectedException_ContinuesWithTheNextJob()
     {
         BaseRepository broken = new(Path.Combine(folder.FullPath, "broken"), "about this folder", (_, _) => throw new InvalidOperationException("unexpected"));
-        BasesViewModel jobs = new(broken, folder.FullPath, _ => { }, _ => { }, _ => { });
+        BasesViewModel jobs = new(broken, folder.FullPath, _ => { }, _ => { }, _ => { }, TestPlayer.Create());
         string first = Path.Combine(folder.FullPath, "first.iso");
         string second = Path.Combine(folder.FullPath, "second.iso");
         await File.WriteAllBytesAsync(first, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);

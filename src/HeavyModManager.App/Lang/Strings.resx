@@ -536,7 +536,7 @@ Everything else belongs to the app. Deleting it can mean importing your games ag
     <value>No full-game mods yet</value>
   </data>
   <data name="HomeEmptyDescription" xml:space="preserve">
-    <value>Import an ISO or an extracted folder of one on the Bases page.</value>
+    <value>Import an ISO or an extracted folder of one on the Bases page. You can play the original game from there too.</value>
   </data>
   <data name="HomeAchievements" xml:space="preserve">
     <value>Achievements</value>
