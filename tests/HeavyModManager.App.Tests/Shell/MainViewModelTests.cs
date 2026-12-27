@@ -22,7 +22,7 @@ public sealed class MainViewModelTests : IDisposable
     {
         string dataFolder = Path.Combine(folder.FullPath, "data");
         repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
-        viewModel = new(repository, dataFolder);
+        viewModel = new(repository, dataFolder, new(), new(Path.Combine(folder.FullPath, "settings.json")), (_, _) => { });
     }
 
     public void Dispose() => folder.Dispose();
@@ -101,6 +101,18 @@ public sealed class MainViewModelTests : IDisposable
 
         Assert.True(viewModel.IsToastOpen);
         Assert.Contains("needs repair", viewModel.Toast!.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartAsync_AfterAMove_ReturnsToSettingsAndSaysSo()
+    {
+        Toast moved = new("moved", ToastKind.Success);
+
+        await viewModel.StartAsync(moved);
+
+        Assert.IsType<SettingsViewModel>(viewModel.CurrentPage);
+        Assert.Same(moved, viewModel.Toast);
+        Assert.True(viewModel.IsToastOpen);
     }
 
     [Theory]

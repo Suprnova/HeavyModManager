@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:HeavyModManager.App.Settings"
+             xmlns:transfers="using:HeavyModManager.App.Transfers"
+             xmlns:lang="using:HeavyModManager.App.Lang"
+             x:Class="HeavyModManager.App.Settings.MoveView"
+             x:ClassModifier="internal"
+             x:DataType="settings:MoveViewModel">
+    <StackPanel Spacing="24">
+        <transfers:TransferProgressView DataContext="{Binding Transfer}" AutomationProperties.Name="{x:Static lang:Strings.MoveRunning}" />
+        <Button HorizontalAlignment="Right"
+                Theme="{StaticResource TonalButton}"
+                Content="{x:Static lang:Strings.DialogCancel}"
+                Command="{Binding CancelCommand}" />
+    </StackPanel>
+</UserControl>

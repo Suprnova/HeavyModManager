@@ -1,0 +1,105 @@
+using HeavyModManager.App.Dialogs;
+using HeavyModManager.App.Lang;
+using HeavyModManager.App.Settings;
+using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Settings;
+using HeavyModManager.Core.Tests;
+using HeavyModManager.Core.Tests.Discs;
+
+namespace HeavyModManager.App.Tests.Settings;
+
+public sealed class SettingsViewModelTests : IDisposable
+{
+    private readonly TempFolder folder = new();
+    private readonly BaseRepository repository;
+    private readonly SettingsFile settings;
+    private readonly SettingsViewModel viewModel;
+    private Toast? toast;
+    private DialogViewModel? dialog;
+    private string? reopened;
+
+    public SettingsViewModelTests()
+    {
+        repository = new(DataFolder, "about this folder", DisplayNames.GetDefaultName);
+        settings = new(Path.Combine(folder.FullPath, "settings.json"));
+        viewModel = new(repository, DataFolder, new(), settings, () => { }, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
+    }
+
+    private string DataFolder => Path.Combine(folder.FullPath, "data");
+
+    private string NewFolder => Path.Combine(folder.FullPath, "new");
+
+    public void Dispose() => folder.Dispose();
+
+    [Fact]
+    public async Task ChooseFolder_FolderWithOtherFiles_AsksAboutANewOneInside()
+    {
+        await ImportAsync();
+        Directory.CreateDirectory(Path.Combine(NewFolder, "photos"));
+
+        viewModel.ChooseFolder(NewFolder);
+
+        MessageViewModel question = Assert.IsType<MessageViewModel>(dialog);
+        Assert.Equal(Path.Combine(NewFolder, "HeavyModManager"), question.Message);
+        Assert.Null(toast);
+        Assert.True(Directory.Exists(DataFolder));
+    }
+
+    [Fact]
+    public async Task ChooseFolder_CurrentFolder_SaysSo()
+    {
+        await ImportAsync();
+
+        viewModel.ChooseFolder(DataFolder);
+
+        Assert.Equal(Strings.MoveSameFolder, toast!.Text);
+        Assert.Null(dialog);
+    }
+
+    [Fact]
+    public async Task ChooseFolder_InsideTheCurrentFolder_IsRefused()
+    {
+        await ImportAsync();
+
+        viewModel.ChooseFolder(Path.Combine(DataFolder, "bases"));
+
+        Assert.Equal(Strings.MoveInsideItself, toast!.Text);
+        Assert.Null(dialog);
+    }
+
+    [Fact]
+    public async Task MoveAsync_Succeeds_SavesTheFolderAndReopens()
+    {
+        await ImportAsync();
+
+        await viewModel.MoveAsync(NewFolder);
+
+        Assert.Equal(NewFolder, reopened);
+        Assert.Equal(NewFolder, settings.Load().DataFolder);
+        Assert.True(toast!.IsSuccess);
+        Assert.False(Directory.Exists(DataFolder));
+    }
+
+    [Fact]
+    public async Task MoveAsync_SettingsCannotBeSaved_ChangesNothing()
+    {
+        await ImportAsync();
+        Directory.CreateDirectory(Path.Combine(folder.FullPath, "settings.json"));
+
+        await viewModel.MoveAsync(NewFolder);
+
+        Assert.True(toast!.IsError);
+        Assert.Null(dialog);
+        Assert.Null(reopened);
+        Assert.Single(repository.Load().Bases);
+        Assert.False(Directory.Exists(NewFolder));
+    }
+
+    private async Task ImportAsync()
+    {
+        string disc = Path.Combine(folder.FullPath, "game.iso");
+        await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
+        await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
+    }
+}

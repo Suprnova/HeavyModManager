@@ -1,10 +1,111 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using HeavyModManager.App.Dialogs;
+using HeavyModManager.App.Lang;
+using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App.Settings;
 
-internal sealed partial class SettingsViewModel(Action showAbout) : ObservableObject
+/// <summary>
+/// Changes how the app works, and where it keeps the player's games.
+/// </summary>
+/// <param name="repository">The bases in the data folder.</param>
+/// <param name="dataFolder">The data folder.</param>
+/// <param name="locator">Checks folders.</param>
+/// <param name="settings">Where the data folder is saved.</param>
+/// <param name="showAbout">Opens the About page.</param>
+/// <param name="showToast">Shows a message.</param>
+/// <param name="showDialog">Shows a dialog, or closes the current one.</param>
+/// <param name="reopen">Makes the app start over with a new data folder, and shows a message.</param>
+internal sealed partial class SettingsViewModel(
+    BaseRepository repository,
+    string dataFolder,
+    DataFolderLocator locator,
+    SettingsFile settings,
+    Action showAbout,
+    Action<Toast?> showToast,
+    Action<DialogViewModel?> showDialog,
+    Action<string, Toast> reopen) : ObservableObject
 {
+    public string DataFolder { get; } = dataFolder;
+
+    /// <summary>
+    /// Whether the data folder can be moved. It can't while games are being imported or checked.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CanMove { get; set; } = true;
+
     [RelayCommand]
     private void ShowAbout() => showAbout();
+
+    /// <summary>
+    /// Asks whether to move the data folder to the folder that the player chose, or says why that isn't possible.
+    /// </summary>
+    public void ChooseFolder(string chosen)
+    {
+        try
+        {
+            string folder = locator.Resolve(chosen);
+            DataFolderProblem? problem = locator.Check(folder);
+            Toast? refusal = repository.CheckMove(folder) switch
+            {
+                MoveProblem.SameFolder => new(Strings.MoveSameFolder, ToastKind.Info),
+                MoveProblem.InsideItself => new(Strings.MoveInsideItself, ToastKind.Error),
+                MoveProblem.HasGames => new(Strings.MoveHasGames, ToastKind.Error),
+                _ => problem is DataFolderProblem.NotWritable ? new(Strings.OnboardingNotWritable, ToastKind.Error) : null,
+            };
+            showToast(refusal);
+            if (refusal is null)
+            {
+                showDialog(new MessageViewModel(
+                    Strings.MoveTitle,
+                    string.Join("\n\n", new[] { folder, problem is DataFolderProblem.Synced ? Strings.OnboardingSynced : null }.OfType<string>()),
+                    Strings.MoveConfirm,
+                    async () => await MoveAsync(folder)));
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            showToast(new(Strings.OnboardingNotWritable, ToastKind.Error));
+        }
+    }
+
+    /// <summary>
+    /// Moves the data folder, and makes the app start over with the new one.
+    /// </summary>
+    public async Task MoveAsync(string folder)
+    {
+        using MoveViewModel move = new();
+        showDialog(move);
+        Toast toast;
+        try
+        {
+            MoveResult result = await repository.MoveAsync(
+                folder, () => settings.Save(settings.Load() with { DataFolder = folder }), move.Transfer.Start(), move.CancellationToken);
+            toast = result switch
+            {
+                Moved { HasLeftovers: true } => new(DisplayNames.Format(Strings.MoveLeftovers, DataFolder), ToastKind.Info) { IsImportant = true },
+                Moved => new(Strings.MoveSucceeded, ToastKind.Success),
+                MoveNeedsSpace space => new(DisplayNames.Format(Strings.ImportNotEnoughSpace, DisplayNames.FormatSize(space.MissingBytes)), ToastKind.Error),
+            };
+            if (result is Moved)
+            {
+                reopen(folder, toast);
+                return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            toast = new(Strings.MoveCancelled, ToastKind.Info);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            toast = new(DisplayNames.Format(Strings.MoveFailed, exception.Message), ToastKind.Error);
+        }
+
+        showDialog(null);
+        showToast(toast);
+    }
 }

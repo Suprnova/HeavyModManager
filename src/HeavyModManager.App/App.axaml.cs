@@ -6,6 +6,7 @@ using HeavyModManager.App.Behaviors;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Onboarding;
 using HeavyModManager.App.Shell;
+using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Settings;
 
 namespace HeavyModManager.App;
@@ -34,24 +35,35 @@ internal sealed partial class App : Application
         SettingsFile settings = SettingsFile.CreateDefault();
         string? saved = settings.Load().DataFolder;
         if (locator.Find(saved) is { } dataFolder)
-            return CreateMainWindow(dataFolder);
+            return CreateMainWindow(dataFolder, locator, settings);
 
         OnboardingWindow onboarding = new();
         onboarding.DataContext = new OnboardingViewModel(locator, settings, saved, chosen =>
         {
             // Shown first, because the app exits when its last window closes.
-            desktop.MainWindow = CreateMainWindow(chosen);
+            desktop.MainWindow = CreateMainWindow(chosen, locator, settings);
             desktop.MainWindow.Show();
             onboarding.Close();
         });
         return onboarding;
     }
 
-    private static MainWindow CreateMainWindow(string dataFolder)
+    private static MainWindow CreateMainWindow(string dataFolder, DataFolderLocator locator, SettingsFile settings)
     {
-        MainViewModel viewModel = new(new(dataFolder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), dataFolder);
-        MainWindow window = new() { DataContext = viewModel };
-        window.Opened += async (_, _) => await viewModel.StartAsync();
+        MainWindow window = new();
+        MainViewModel first = CreateViewModel(dataFolder);
+        window.DataContext = first;
+        window.Opened += async (_, _) => await first.StartAsync();
         return window;
+
+        MainViewModel CreateViewModel(string folder) =>
+            new(new(folder, Strings.DataFolderReadme, DisplayNames.GetDefaultName), folder, locator, settings, Reopen);
+
+        async void Reopen(string folder, Toast moved)
+        {
+            MainViewModel next = CreateViewModel(folder);
+            window.DataContext = next;
+            await next.StartAsync(moved);
+        }
     }
 }

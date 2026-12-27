@@ -81,6 +81,42 @@
   <data name="SettingsAboutButton" xml:space="preserve">
     <value>About</value>
   </data>
+  <data name="SettingsFolderTitle" xml:space="preserve">
+    <value>Games and mods folder</value>
+  </data>
+  <data name="SettingsMoveFolder" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="MoveTitle" xml:space="preserve">
+    <value>Move your games and mods here?</value>
+  </data>
+  <data name="MoveConfirm" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="MoveRunning" xml:space="preserve">
+    <value>Moving your games and mods</value>
+  </data>
+  <data name="MoveSucceeded" xml:space="preserve">
+    <value>Your games and mods were moved.</value>
+  </data>
+  <data name="MoveLeftovers" xml:space="preserve">
+    <value>Your games and mods were moved, but some files couldn't be deleted from {0}.</value>
+  </data>
+  <data name="MoveCancelled" xml:space="preserve">
+    <value>The move was cancelled, and nothing has changed.</value>
+  </data>
+  <data name="MoveFailed" xml:space="preserve">
+    <value>The move failed, and nothing has changed. {0}</value>
+  </data>
+  <data name="MoveSameFolder" xml:space="preserve">
+    <value>Your games and mods are already in this folder.</value>
+  </data>
+  <data name="MoveInsideItself" xml:space="preserve">
+    <value>This folder is inside the current one. Choose another one.</value>
+  </data>
+  <data name="MoveHasGames" xml:space="preserve">
+    <value>This folder already has games from Heavy Mod Manager in it. Choose another one.</value>
+  </data>
   <data name="AboutVersion" xml:space="preserve">
     <value>Version {0}</value>
   </data>

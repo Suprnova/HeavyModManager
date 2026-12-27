@@ -158,7 +158,7 @@ public sealed class MainWindowTests : IDisposable
         await File.WriteAllBytesAsync(disc, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
         BaseRepository repository = new(dataFolder, "about this folder", DisplayNames.GetDefaultName);
         await repository.ImportAsync(disc, cancellationToken: TestContext.Current.CancellationToken);
-        MainViewModel viewModel = new(repository, dataFolder);
+        MainViewModel viewModel = new(repository, dataFolder, new(), new(Path.Combine(folder.FullPath, "settings.json")), (_, _) => { });
         MainWindow window = new() { DataContext = viewModel };
         window.Show();
         await viewModel.StartAsync();

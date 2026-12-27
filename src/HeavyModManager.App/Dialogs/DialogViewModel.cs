@@ -15,6 +15,11 @@ internal abstract class DialogViewModel(string title, string? confirmLabel = nul
     public string? ConfirmLabel { get; } = confirmLabel;
 
     /// <summary>
+    /// Whether the player can close the dialog. One that can't be closed has its own way to end.
+    /// </summary>
+    public virtual bool CanClose => true;
+
+    /// <summary>
     /// Whether the dialog can be confirmed as it is now.
     /// </summary>
     public virtual bool CanConfirm => true;

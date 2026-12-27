@@ -10,6 +10,22 @@
             <Border Classes="card">
                 <DockPanel>
                     <Button DockPanel.Dock="Right"
+                            Margin="16,0,0,0"
+                            Theme="{StaticResource TonalButton}"
+                            VerticalAlignment="Center"
+                            IsEnabled="{Binding CanMove}"
+                            Content="{x:Static lang:Strings.SettingsMoveFolder}"
+                            Click="MoveFolder" />
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="headline" Text="{x:Static lang:Strings.SettingsFolderTitle}" />
+                        <SelectableTextBlock Classes="mono muted path" Text="{Binding DataFolder}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="card">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right"
                             Theme="{StaticResource TonalButton}"
                             VerticalAlignment="Center"
                             Content="{x:Static lang:Strings.SettingsAboutButton}"

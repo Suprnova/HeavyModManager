@@ -206,6 +206,7 @@
         <DataTemplate DataType="bases:BasesViewModel"><bases:BasesView /></DataTemplate>
         <DataTemplate DataType="bases:RenameViewModel"><bases:RenameView /></DataTemplate>
         <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
+        <DataTemplate DataType="settings:MoveViewModel"><settings:MoveView /></DataTemplate>
         <DataTemplate DataType="about:AboutViewModel"><about:AboutView /></DataTemplate>
         <DataTemplate DataType="dialogs:MessageViewModel"><dialogs:MessageView /></DataTemplate>
         <DataTemplate DataType="about:LicenseViewModel"><about:LicenseView /></DataTemplate>

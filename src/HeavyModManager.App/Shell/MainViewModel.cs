@@ -10,6 +10,7 @@ using HeavyModManager.App.Library;
 using HeavyModManager.App.Settings;
 using HeavyModManager.App.Toasts;
 using HeavyModManager.Core.Bases;
+using HeavyModManager.Core.Settings;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
@@ -21,22 +22,32 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly AboutViewModel about;
     private readonly BasesViewModel bases;
     private readonly NavItem basesItem;
+    private readonly NavItem settingsItem;
 
-    public MainViewModel(BaseRepository repository, string dataFolder)
+    /// <param name="repository">The bases in the data folder.</param>
+    /// <param name="dataFolder">The data folder.</param>
+    /// <param name="locator">Checks folders that the data folder could move to.</param>
+    /// <param name="settings">Where the data folder is saved.</param>
+    /// <param name="reopen">Replaces this with a new one for another data folder, and shows a message.</param>
+    public MainViewModel(BaseRepository repository, string dataFolder, DataFolderLocator locator, SettingsFile settings, Action<string, Toast> reopen)
     {
         this.repository = repository;
         bases = new(repository, dataFolder, ShowToast, ShowDialog, OpenFolder);
         basesItem = new(Strings.NavBases, bases);
         GamePicker = new(ShowDialog, () => Navigate(basesItem));
+        SettingsViewModel settingsPage = new(repository, dataFolder, locator, settings, ShowAbout, ShowToast, ShowDialog, reopen);
         bases.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(BasesViewModel.IsBusy))
+                settingsPage.CanMove = !bases.IsBusy;
             if (e.PropertyName is nameof(BasesViewModel.Owned) && bases.Owned is { } owned)
                 GamePicker.Update(owned);
         };
         about = new(ShowDialog);
         Home = new(Strings.NavHome, new HomeViewModel());
         PrimaryItems = [Home, new(Strings.NavLibrary, new LibraryViewModel()), new(Strings.NavCreator, new CreatorViewModel())];
-        SecondaryItems = [basesItem, new(Strings.NavSettings, new SettingsViewModel(ShowAbout))];
+        settingsItem = new(Strings.NavSettings, settingsPage);
+        SecondaryItems = [basesItem, settingsItem];
         Navigate(Home);
     }
 
@@ -72,13 +83,16 @@ internal sealed partial class MainViewModel : ObservableObject
     /// <summary>
     /// Loads the bases, says which ones need repair, then cleans up the data folder. Nothing else can be done without a base, so the page for importing one opens if there are none.
     /// </summary>
-    public async Task StartAsync()
+    /// <param name="moved">What to say if the data folder has just been moved, or <see langword="null"/> if it hasn't. The Settings page opens again then.</param>
+    public async Task StartAsync(Toast? moved = null)
     {
         await bases.LoadAsync();
-        if (bases.IsEmpty)
+        if (moved is not null)
+            Navigate(settingsItem);
+        else if (bases.IsEmpty)
             Navigate(basesItem);
-        if (bases.DescribeDamage() is { } damage)
-            ShowToast(damage);
+        if ((bases.DescribeDamage() ?? moved) is { } toast)
+            ShowToast(toast);
 
         try
         {
@@ -106,7 +120,11 @@ internal sealed partial class MainViewModel : ObservableObject
     public partial DialogViewModel? Dialog { get; private set; }
 
     [RelayCommand]
-    private void CloseDialog() => Dialog = null;
+    private void CloseDialog()
+    {
+        if (Dialog is { CanClose: true })
+            Dialog = null;
+    }
 
     [RelayCommand]
     private void ConfirmDialog()
@@ -142,7 +160,7 @@ internal sealed partial class MainViewModel : ObservableObject
 
     private void ShowAbout() => CurrentPage = about;
 
-    private void ShowDialog(DialogViewModel dialog) => Dialog = dialog;
+    private void ShowDialog(DialogViewModel? dialog) => Dialog = dialog;
 
     private static void OpenFolder(string path) => Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
 

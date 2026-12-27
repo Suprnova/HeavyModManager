@@ -36,7 +36,7 @@ internal sealed partial class DialogView : UserControl
         }
         else
         {
-            CloseButton.Focus();
+            this.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.IsEffectivelyVisible)?.Focus();
         }
     }
 }
