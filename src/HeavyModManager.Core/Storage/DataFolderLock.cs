@@ -63,6 +63,11 @@ public sealed class DataFolderLock : IDisposable
     /// </summary>
     internal static bool HasBeenUsed(string dataFolder) => File.Exists(GetPath(dataFolder));
 
+    /// <summary>
+    /// Deletes the lock file, so that the folder doesn't count as a data folder any more. Only after releasing the lock.
+    /// </summary>
+    internal static void Delete(string dataFolder) => StagingFolder.TryDelete(GetPath(dataFolder));
+
     private static string GetPath(string dataFolder) => Path.Combine(dataFolder, "locks", "data.lock");
 
     // ERROR_SHARING_VIOLATION on Windows; EWOULDBLOCK elsewhere, which macOS numbers differently from Linux.

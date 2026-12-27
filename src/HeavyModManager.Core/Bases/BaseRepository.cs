@@ -248,6 +248,84 @@ public sealed class BaseRepository
             return true;
         });
 
+    /// <summary>
+    /// Checks whether the data folder can be moved to a folder.
+    /// </summary>
+    /// <param name="destination">The full path of the new data folder.</param>
+    /// <returns>Why it can't, or <see langword="null"/> if it can.</returns>
+    /// <exception cref="IOException">The folder can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The folder isn't accessible.</exception>
+    public MoveProblem? CheckMove(string destination) =>
+        Path.GetRelativePath(dataFolder, destination) is "." ? MoveProblem.SameFolder
+        : IsInside(destination) ? MoveProblem.InsideItself
+        : DataFolderMove.HasGames(destination) ? MoveProblem.HasGames
+        : null;
+
+    /// <summary>
+    /// Moves everything the app keeps in the data folder to another one, waiting for any other change to it to finish first.
+    /// </summary>
+    /// <remarks>
+    /// The old folder stays complete until <paramref name="switchTo"/> has returned, so a failed or cancelled move changes nothing.
+    /// One that crashed can be started again, and continues with the files it had moved.
+    /// Files that the app doesn't know, and links, stay behind. This repository can't be used after a successful move.
+    /// </remarks>
+    /// <param name="destination">The full path of the new data folder. <see cref="CheckMove"/> has to allow it.</param>
+    /// <param name="switchTo">Makes the app use the new folder from now on. If it throws, the move fails.</param>
+    /// <param name="progress">Told about progress at most once per percent.</param>
+    /// <param name="cancellationToken">Cancels the move, until <paramref name="switchTo"/> is called.</param>
+    /// <returns>The outcome.</returns>
+    /// <exception cref="ArgumentException">The data folder can't be moved to <paramref name="destination"/>.</exception>
+    /// <exception cref="IOException">A file can't be read or written.</exception>
+    /// <exception cref="UnauthorizedAccessException">One of the folders isn't accessible.</exception>
+    public Task<MoveResult> MoveAsync(string destination, Action switchTo, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        MoveAsync(destination, switchTo, allowLinks: true, progress, cancellationToken);
+
+    internal Task<MoveResult> MoveAsync(string destination, Action switchTo, bool allowLinks, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(switchTo);
+        if (CheckMove(destination) is { } problem)
+            throw new ArgumentException($"The data folder can't be moved to \"{destination}\": {problem}.", nameof(destination));
+
+        return Task.Run<MoveResult>(
+            async () =>
+            {
+                using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
+
+                // From here on, the folders hold nothing that the store doesn't have too, except for the player's own files.
+                IReadOnlyList<Base> bases = Load().Bases;
+                foreach (Base value in bases)
+                    await CheckFilesAsync(value, Directory.Exists(Path.Combine(basesFolder, value.Id)), isThorough: false, progress: null, cancellationToken).ConfigureAwait(false);
+
+                DataFolderMove move = new(dataFolder, destination, bases);
+                if (await move.CopyAsync(allowLinks, getFreeSpace, switchTo, progress, cancellationToken).ConfigureAwait(false) is { } missing)
+                    return new MoveNeedsSpace(missing);
+
+                BaseRepository moved = new(destination, readme.Text, getDefaultName, getFreeSpace);
+                foreach (Base value in bases)
+                    await moved.CreateFolderAsync(value).ConfigureAwait(false);
+
+                move.DeleteSource();
+                foreach (Base value in bases)
+                    await TryDeleteFolderAsync(value).ConfigureAwait(false);
+
+                staging.Clear();
+                dataLock.Dispose();
+                return new Moved(move.CleanUpSource());
+            },
+            cancellationToken);
+    }
+
+    private async Task TryDeleteFolderAsync(Base value)
+    {
+        try
+        {
+            await GetFolder(value.Id).DeleteAsync(value.Manifest).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     private static void ThrowIfNotAName(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -270,14 +348,19 @@ public sealed class BaseRepository
                 if (hasFolder && !restoreFolder && !Directory.Exists(Path.Combine(basesFolder, id)))
                     return new FolderDeleted();
 
-                // Objects come first, because one can be restored from the folder, and the folder is repaired from them.
-                IReadOnlyList<string> lost = await CheckObjectsAsync(found, isThorough, progress, cancellationToken).ConfigureAwait(false);
-                IReadOnlyList<string> recovered = hasFolder
-                    ? await GetFolder(id).RepairAsync(found.Manifest, GetRecoveredFolder(id), isThorough, cancellationToken).ConfigureAwait(false)
-                    : [];
-                return new Checked(recovered, lost);
+                return await CheckFilesAsync(found, hasFolder, isThorough, progress, cancellationToken).ConfigureAwait(false);
             },
             cancellationToken);
+    }
+
+    private async Task<Checked> CheckFilesAsync(Base value, bool hasFolder, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    {
+        // Objects come first, because one can be restored from the folder, and the folder is repaired from them.
+        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough, progress, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> recovered = hasFolder
+            ? await GetFolder(value.Id).RepairAsync(value.Manifest, GetRecoveredFolder(value.Id), isThorough, cancellationToken).ConfigureAwait(false)
+            : [];
+        return new(recovered, lost);
     }
 
     private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
@@ -285,7 +368,7 @@ public sealed class BaseRepository
         List<string> lost = [];
         Lazy<IReadOnlyList<Base>> bases = new(() => Load().Bases);
         IGrouping<ManifestEntry, string>[] objects = [.. value.Manifest.Entries.GroupBy(file => file.Value, file => file.Key)];
-        Reporter reporter = new(progress, objects.Sum(paths => paths.Key.Size));
+        ProgressReporter reporter = new(progress, objects.Sum(paths => paths.Key.Size));
         foreach (IGrouping<ManifestEntry, string> paths in objects)
         {
             if (!await store.CheckAsync(paths.Key, isThorough, cancellationToken).ConfigureAwait(false)
@@ -440,7 +523,7 @@ public sealed class BaseRepository
         if (missing > 0)
             return new NotEnoughSpace(missing);
 
-        Reporter reporter = new(progress, total);
+        ProgressReporter reporter = new(progress, total);
         foreach ((ManifestEntry entry, DiscFile? file) in sources)
         {
             using Stream contents = file!.OpenRead();
@@ -479,7 +562,7 @@ public sealed class BaseRepository
     private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         Dictionary<string, ManifestEntry> entries = [];
-        Reporter reporter = new(progress, total);
+        ProgressReporter reporter = new(progress, total);
         foreach (DiscFile file in files)
         {
             using Stream contents = file.OpenRead();
@@ -533,10 +616,12 @@ public sealed class BaseRepository
     private LinkedFolder GetFolder(string id) => new(Path.Combine(basesFolder, id), store, staging);
 
     // A damaged game there would be imported again as another one.
-    private bool IsOwnFolder(string path)
+    private bool IsOwnFolder(string path) => Directory.Exists(path) && IsInside(path);
+
+    private bool IsInside(string path)
     {
         string relative = Path.GetRelativePath(dataFolder, path);
-        return Directory.Exists(path) && !Path.IsPathRooted(relative) && relative.Split(Path.DirectorySeparatorChar)[0] is not "..";
+        return !Path.IsPathRooted(relative) && relative.Split(Path.DirectorySeparatorChar)[0] is not "..";
     }
 
     private static IDisc? OpenDisc(string path) => Directory.Exists(path) ? FolderDisc.TryOpen(path) : GameCubeDisc.TryOpen(path);
@@ -546,27 +631,4 @@ public sealed class BaseRepository
     // Windows can't look up a network share this way. Running out of space there fails the import instead.
     private static long GetFreeSpace(string folder) =>
         OperatingSystem.IsWindows() && folder.StartsWith(@"\\", StringComparison.Ordinal) ? long.MaxValue : new DriveInfo(folder).AvailableFreeSpace;
-
-    // Reports progress when it reaches another percent.
-    private sealed class Reporter
-    {
-        private readonly IProgress<FileProgress>? progress;
-        private readonly long total;
-        private long completed;
-
-        public Reporter(IProgress<FileProgress>? progress, long total)
-        {
-            this.progress = progress;
-            this.total = total;
-            progress?.Report(new(0, total));
-        }
-
-        public void Add(long size)
-        {
-            long previous = completed;
-            completed += size;
-            if (completed * 100 / Math.Max(total, 1) > previous * 100 / Math.Max(total, 1))
-                progress?.Report(new(completed, total));
-        }
-    }
 }

@@ -11,6 +11,8 @@ internal sealed class DataFolderReadme(string dataFolder, string text, StagingFo
     private readonly string path = Path.Combine(dataFolder, "README.txt");
     private readonly string contents = text.ReplaceLineEndings();
 
+    public string Text => contents;
+
     /// <summary>
     /// Updates the file, but doesn't bring back one the player deleted.
     /// </summary>
