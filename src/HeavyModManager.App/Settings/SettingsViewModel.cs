@@ -99,8 +99,9 @@ internal sealed partial class SettingsViewModel(
                 return;
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // Even an unexpected exception has to end here, because the dialog can't be closed in any other way.
             Log.Error($"Couldn't move the data folder to \"{folder}\".", exception);
             toast = new(DisplayNames.Format(Strings.MoveFailed, exception.Message), ToastKind.Error);
         }

@@ -219,8 +219,9 @@ internal sealed partial class BasesViewModel(
             await LoadAsync();
             return outcome;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // Any other job can still work, so not even an unexpected exception stops the queue.
             Log.Error($"{job.GetType().Name} failed for \"{job.Name}\".", exception);
             return new(DisplayNames.Format(job.Text.Exception, exception.Message), ToastKind.Error);
         }

@@ -3,6 +3,7 @@ using HeavyModManager.App.Bases;
 using HeavyModManager.App.Dialogs;
 using HeavyModManager.App.Lang;
 using HeavyModManager.App.Toasts;
+using HeavyModManager.Core.Bases;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
 using HeavyModManager.Core.Tests;
@@ -26,6 +27,22 @@ public sealed class BasesViewModelTests : IDisposable
     private string DataFolder => Path.Combine(folder.FullPath, "data");
 
     public void Dispose() => folder.Dispose();
+
+    [Fact]
+    public async Task ImportAsync_UnexpectedException_ContinuesWithTheNextJob()
+    {
+        BaseRepository broken = new(Path.Combine(folder.FullPath, "broken"), "about this folder", (_, _) => throw new InvalidOperationException("unexpected"));
+        BasesViewModel jobs = new(broken, folder.FullPath, _ => { }, _ => { }, _ => { });
+        string first = Path.Combine(folder.FullPath, "first.iso");
+        string second = Path.Combine(folder.FullPath, "second.iso");
+        await File.WriteAllBytesAsync(first, new GameCubeImage(("boot.HIP", [1, 2, 3], 0)).ToArray(), TestContext.Current.CancellationToken);
+        File.Copy(first, second);
+
+        await jobs.ImportAsync([first, second]);
+
+        Assert.All(jobs.Jobs, job => Assert.NotNull(job.Error));
+        Assert.False(jobs.IsBusy);
+    }
 
     [Fact]
     public async Task LoadAsync_NoDataFolder_IsEmptyOnlyOnceRead()

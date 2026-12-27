@@ -82,6 +82,17 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task MoveAsync_UnexpectedException_ClosesTheDialog()
+    {
+        await ImportAsync();
+
+        await viewModel.MoveAsync(Path.Combine(DataFolder, "inside"));
+
+        Assert.True(toast!.IsError);
+        Assert.Null(dialog);
+    }
+
+    [Fact]
     public async Task MoveAsync_SettingsCannotBeSaved_ChangesNothing()
     {
         await ImportAsync();
