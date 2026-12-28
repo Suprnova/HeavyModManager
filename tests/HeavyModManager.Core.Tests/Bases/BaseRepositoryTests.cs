@@ -316,6 +316,36 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportAsync_CancelledDuringLargeFiles_LeavesNoStagedFiles()
+    {
+        using CancellationTokenSource cancellation = new();
+        InlineProgress progress = new(report =>
+        {
+            if (report.CompletedBytes > report.TotalBytes / 4)
+                cancellation.Cancel();
+        });
+        GameCubeImage disc = new([.. Enumerable.Range(1, 8).Select(number => ($"{number}.HIP", (byte[]?)Enumerable.Repeat((byte)number, 3 * 1024 * 1024).ToArray(), 0))]);
+        await File.WriteAllBytesAsync(DiscPath("game.iso"), disc.ToArray(), TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.ImportAsync(DiscPath("game.iso"), progress, cancellation.Token));
+
+        AssertNoRecords();
+        Assert.Empty(Directory.GetFiles(Path.Combine(DataFolder, "tmp")));
+    }
+
+    [Fact]
+    public async Task ImportAsync_ManyIdenticalFiles_SharesOneObject()
+    {
+        string[] names = [.. Enumerable.Range(0, 64).Select(number => $"{number}.HIP")];
+
+        Base imported = await ImportNewAsync(new([.. names.Select(name => (name, (byte[]?)[6, 7, 8], 0))]));
+
+        ManifestEntry entry = Assert.Single(names.Select(name => imported.Manifest.Entries[$"files/{name}"]).Distinct());
+        Assert.Equal([6, 7, 8], await File.ReadAllBytesAsync(store.GetPath(entry.Hash), TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.GetFiles(Path.Combine(DataFolder, "tmp")));
+    }
+
+    [Fact]
     public async Task ImportAsync_NewDisc_ReportsProgressFromStartToEnd()
     {
         List<FileProgress> reports = [];

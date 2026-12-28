@@ -12,7 +12,7 @@ namespace HeavyModManager.Core.Storage;
 /// </summary>
 /// <remarks>
 /// Objects are protected from edits, because every base, mod and build that contains the same file shares one object.
-/// Reading needs no lock. Hold a <see cref="DataFolderLock"/> while adding objects, and add them one at a time.
+/// Reading needs no lock. Hold a <see cref="DataFolderLock"/> while adding objects. Several can be added at the same time, but only through the same store.
 /// </remarks>
 /// <param name="dataFolder">The data folder that holds the store.</param>
 public sealed class ObjectStore(string dataFolder)
@@ -26,6 +26,7 @@ public sealed class ObjectStore(string dataFolder)
 
     private readonly string objectsFolder = Path.Combine(dataFolder, "objects");
     private readonly StagingFolder staging = new(dataFolder);
+    private readonly Lock placing = new();
 
     /// <summary>
     /// Stores a file's contents, unless the store already has them. An object that was changed is replaced.
@@ -54,8 +55,7 @@ public sealed class ObjectStore(string dataFolder)
             using (SafeFileHandle staged = File.OpenHandle(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous))
             {
                 entry = await HashAsync(contents, staged, onRead, cancellationToken).ConfigureAwait(false);
-                FileInfo existing = new(GetPath(entry.Hash));
-                if (existing.Exists && LooksIntact(existing, entry))
+                if (HasIntact(entry))
                     return entry;
 
                 RandomAccess.FlushToDisk(staged);
@@ -64,7 +64,13 @@ public sealed class ObjectStore(string dataFolder)
             string path = GetPath(entry.Hash);
             Protect(stagedPath, entry.Hash);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Move(stagedPath, path, overwrite: true);
+            lock (placing)
+            {
+                // The same contents may have been added in the meantime, and Windows can refuse to replace a file that's being replaced.
+                if (!HasIntact(entry))
+                    File.Move(stagedPath, path, overwrite: true);
+            }
+
             return entry;
         }
         finally
@@ -221,6 +227,8 @@ public sealed class ObjectStore(string dataFolder)
         else
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
     }
+
+    private bool HasIntact(ManifestEntry entry) => new FileInfo(GetPath(entry.Hash)) is { Exists: true } file && LooksIntact(file, entry);
 
     // The time depends on the contents, so a file that was swapped for another object of the same size is noticed.
     private static DateTime GetTime(ContentHash hash) => appDate.AddSeconds(hash.ToBucket((int)TimeSpan.SecondsPerDay / TimeStep) * TimeStep);

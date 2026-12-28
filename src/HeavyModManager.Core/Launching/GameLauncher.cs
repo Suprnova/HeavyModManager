@@ -59,11 +59,14 @@ public sealed class GameLauncher
     {
         using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
+        BuildKind kind = emulator.GetBuildKind(setup);
+        if (builds.IsInUse(setup.Manifest, kind))
+            return new AlreadyRunning();
+
         if (!AllObjectsLookIntact(setup.Manifest))
             return new FilesMissing();
 
-        Build build = await GetOrCreateBuildAsync(setup, emulator.GetBuildKind(setup), progress, cancellationToken).ConfigureAwait(false);
-        if (build.IsInUse)
+        if (await GetOrCreateBuildAsync(setup, kind, progress, cancellationToken).ConfigureAwait(false) is not { } build)
             return new AlreadyRunning();
 
         string? savesFolder = setup.HasOwnSaves ? Path.Combine(dataFolder, "saves", setup.Id, emulator.Id) : null;
@@ -108,7 +111,8 @@ public sealed class GameLauncher
         return true;
     }
 
-    private async Task<Build> GetOrCreateBuildAsync(GameSetup setup, BuildKind kind, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    // Returns null if the image can't be written and the folder build used instead is already running.
+    private async Task<Build?> GetOrCreateBuildAsync(GameSetup setup, BuildKind kind, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         if (kind is BuildKind.OriginalImage)
         {
@@ -120,6 +124,8 @@ public sealed class GameLauncher
             {
                 // Folder builds always have achievements turned off, so falling back is safe.
                 Log.Warn($"Couldn't write an original-layout image for \"{setup.Id}\"; using a folder build instead.", exception);
+                if (builds.IsInUse(setup.Manifest, BuildKind.Folder))
+                    return null;
             }
         }
 

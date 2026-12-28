@@ -4,6 +4,7 @@ using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Discs.GameCube;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
+using System.Collections.Concurrent;
 
 namespace HeavyModManager.Core.Bases;
 
@@ -12,6 +13,9 @@ namespace HeavyModManager.Core.Bases;
 /// </summary>
 public sealed class BaseRepository
 {
+    // Most of an import is spent waiting for the drive, which gets more done with several files at once.
+    private const int FilesStoredAtOnce = 4;
+
     private readonly string dataFolder;
     private readonly string basesFolder;
     private readonly StagingFolder staging;
@@ -602,13 +606,14 @@ public sealed class BaseRepository
 
     private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
-        Dictionary<string, ManifestEntry> entries = [];
+        ConcurrentBag<KeyValuePair<string, ManifestEntry>> entries = [];
         ProgressReporter reporter = new(progress, total);
-        foreach (DiscFile file in files)
+        ParallelOptions options = new() { MaxDegreeOfParallelism = FilesStoredAtOnce, CancellationToken = cancellationToken };
+        await Parallel.ForEachAsync(files, options, async (file, token) =>
         {
             using Stream contents = file.OpenRead();
-            entries.Add(file.Path, await store.AddAsync(contents, size => reporter.Add(size), cancellationToken).ConfigureAwait(false));
-        }
+            entries.Add(new(file.Path, await store.AddAsync(contents, size => reporter.Add(size), token).ConfigureAwait(false)));
+        }).ConfigureAwait(false);
 
         return new(entries);
     }

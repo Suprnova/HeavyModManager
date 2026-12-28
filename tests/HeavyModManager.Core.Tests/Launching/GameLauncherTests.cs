@@ -60,6 +60,59 @@ public sealed class GameLauncherTests : IDisposable
         Assert.IsType<FilesMissing>(result);
     }
 
+    [Theory]
+    [InlineData(BuildKind.Folder)]
+    [InlineData(BuildKind.OriginalImage)]
+    public async Task LaunchAsync_FileEditedWhileRunning_IsLeftAlone(BuildKind kind)
+    {
+        // Without this file, an original image can't be written, so both kinds run a folder build.
+        Base imported = await ImportAsync(new(zeroDolPadding: true, ("a.bin", [1, 2, 3], 0)));
+        Manifest manifest = new(imported.Manifest.Entries.Where(pair => pair.Key != "sys/bi2.bin"));
+        GameSetup setup = new(imported.Id, imported.Disc, manifest, isOriginalDisc: true, hasOwnSaves: false);
+        GameLauncher launcher = new(DataFolder);
+        FakeEmulator emulator = new(kind, CreateWaitCommand());
+        string edited = Path.Combine(DataFolder, "builds", $"{BuildRepository.GetKey(manifest, BuildKind.Folder)}", "files", "a.bin");
+        Launched first = Assert.IsType<Launched>(await launcher.LaunchAsync(setup, emulator, cancellationToken: TestContext.Current.CancellationToken));
+        try
+        {
+            File.Delete(edited);
+            await File.WriteAllBytesAsync(edited, [4, 5], TestContext.Current.CancellationToken);
+
+            LaunchResult result = await launcher.LaunchAsync(setup, emulator, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.IsType<AlreadyRunning>(result);
+            Assert.Equal([4, 5], await File.ReadAllBytesAsync(edited, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            StopEmulators();
+            await first.Exited;
+        }
+    }
+
+    [Fact]
+    public async Task LaunchAsync_ObjectMissingWhileRunning_ReturnsAlreadyRunning()
+    {
+        Base imported = await ImportAsync(new(zeroDolPadding: true, ("a.bin", [1, 2, 3], 0)));
+        GameSetup setup = GameSetup.FromBase(imported);
+        GameLauncher launcher = new(DataFolder);
+        FakeEmulator emulator = new(BuildKind.Folder, CreateWaitCommand());
+        Launched first = Assert.IsType<Launched>(await launcher.LaunchAsync(setup, emulator, cancellationToken: TestContext.Current.CancellationToken));
+        try
+        {
+            File.Delete(new ObjectStore(DataFolder).GetPath(imported.Manifest.Entries["files/a.bin"].Hash));
+
+            LaunchResult result = await launcher.LaunchAsync(setup, emulator, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.IsType<AlreadyRunning>(result);
+        }
+        finally
+        {
+            StopEmulators();
+            await first.Exited;
+        }
+    }
+
     [Fact]
     public async Task LaunchAsync_ProcessThatCannotStart_IsRefusedAndNotInUse()
     {

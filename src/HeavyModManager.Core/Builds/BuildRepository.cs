@@ -164,6 +164,14 @@ public sealed class BuildRepository
     }
 
     /// <summary>
+    /// Checks whether an emulator is running the build for a manifest and kind. The build doesn't have to exist.
+    /// </summary>
+    /// <param name="manifest">The files of the game.</param>
+    /// <param name="kind">How the build is laid out.</param>
+    /// <returns><see langword="true"/> if the build is running; otherwise, <see langword="false"/>.</returns>
+    public bool IsInUse(Manifest manifest, BuildKind kind) => Build.IsRunning(GetLockPath(GetKey(manifest, kind)));
+
+    /// <summary>
     /// Checks whether any build in this data folder is currently in use.
     /// </summary>
     public bool IsAnyInUse()

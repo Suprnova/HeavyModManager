@@ -43,6 +43,21 @@ public sealed class ObjectStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AddAsync_SameContentsAtTheSameTime_KeepsOneObject()
+    {
+        for (int round = 0; round < 20; round++)
+        {
+            byte[] contents = RandomNumberGenerator.GetBytes(1000);
+
+            ManifestEntry[] entries = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => AddAsync(contents))));
+
+            ManifestEntry entry = Assert.Single(entries.Distinct());
+            Assert.Equal(contents, await ReadAsync(entry.Hash));
+            Assert.Equal(round + 1, Files().Length);
+        }
+    }
+
+    [Fact]
     public async Task AddAsync_CancelledPartway_LeavesNothing()
     {
         Pipe pipe = new();
