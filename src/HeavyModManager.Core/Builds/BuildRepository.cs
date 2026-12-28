@@ -93,7 +93,7 @@ public sealed class BuildRepository
         if (kind is BuildKind.Folder)
         {
             LinkedFolder linked = new(folder, store, staging);
-            await linked.RepairAsync(await MarkHeaderAsync(manifest, cancellationToken).ConfigureAwait(false), GetRecoveredFolder(key), isThorough: false, cancellationToken).ConfigureAwait(false);
+            await linked.RepairAsync(await MarkHeaderAsync(manifest, cancellationToken).ConfigureAwait(false), GetRecoveredFolder(key), cancellationToken: cancellationToken).ConfigureAwait(false);
             return new(key, kind, folder, Path.Combine(folder, FolderLaunchPath.Replace('/', Path.DirectorySeparatorChar)), lockPath);
         }
 

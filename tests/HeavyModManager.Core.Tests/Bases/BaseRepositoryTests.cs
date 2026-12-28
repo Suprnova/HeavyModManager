@@ -789,6 +789,26 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.Equal(reports[^1].TotalBytes, reports[^1].CompletedBytes);
     }
 
+    [Fact]
+    public async Task VerifyAsync_MissingLink_IsRestoredBeforeProgressEnds()
+    {
+        Base imported = await ImportNewAsync(image);
+        string last = Path.Combine(DataFolder, "bases", imported.Id, imported.Manifest.Entries.Keys.Last());
+        File.Delete(last);
+        List<bool> restoredAtEnd = [];
+
+        await repository.VerifyAsync(
+            imported.Id,
+            progress: new InlineProgress(report =>
+            {
+                if (report.CompletedBytes == report.TotalBytes)
+                    restoredAtEnd.Add(File.Exists(last));
+            }),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal([true], restoredAtEnd);
+    }
+
     [Theory]
     [InlineData("", UnreadableBaseReason.Damaged)]
     [InlineData(NewerRecord, UnreadableBaseReason.NewerFormat)]

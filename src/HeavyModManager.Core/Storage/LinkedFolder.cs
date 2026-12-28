@@ -30,11 +30,12 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
     /// <param name="manifest">The files the folder should have.</param>
     /// <param name="recoveredFolder">Where changed files go.</param>
     /// <param name="isThorough">Whether to hash the files that look intact too.</param>
+    /// <param name="onChecked">Told the size of each file once it's checked, and replaced if needed.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>Where the changed files are now.</returns>
     /// <exception cref="IOException">A file can't be read, moved or added, or a folder in the way is a link.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder isn't writable.</exception>
-    public async Task<IReadOnlyList<string>> RepairAsync(Manifest manifest, RecoveredFolder recoveredFolder, bool isThorough = false, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> RepairAsync(Manifest manifest, RecoveredFolder recoveredFolder, bool isThorough = false, Action<long>? onChecked = null, CancellationToken cancellationToken = default)
     {
         CreateFolder(path);
         foreach (string folder in manifest.Entries.Keys.SelectMany(Manifest.ParentFolders).Distinct())
@@ -44,32 +45,10 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
         foreach ((string name, ManifestEntry entry) in manifest.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (await RepairFileAsync(name, entry, recoveredFolder, isThorough, cancellationToken).ConfigureAwait(false) is { } changed)
+                recovered.Add(changed);
 
-            // Windows doesn't make a hard link at a path with forward slashes.
-            FileInfo file = new(Path.GetFullPath(Path.Combine(path, name)));
-            bool isStored = store.Contains(entry.Hash);
-            if (Path.Exists(file.FullName) || file.LinkTarget is not null)
-            {
-                bool isFile = file.Exists && file.LinkTarget is null;
-                bool looksIntact = isFile && ObjectStore.LooksIntact(file, entry);
-                if (looksIntact && isStored && !isThorough)
-                    continue;
-
-                if (isFile && await ObjectStore.HasContentsAsync(file.FullName, entry.Hash, cancellationToken).ConfigureAwait(false))
-                {
-                    if (looksIntact || !isStored)
-                        continue;
-
-                    file.Delete();
-                }
-                else
-                {
-                    recovered.Add(recoveredFolder.Add(file.FullName, name));
-                }
-            }
-
-            if (isStored)
-                AddFile(file.FullName, entry.Hash);
+            onChecked?.Invoke(entry.Size);
         }
 
         return recovered;
@@ -104,6 +83,39 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
         }
 
         return !Directory.Exists(path);
+    }
+
+    // Returns where the file is now if it was changed.
+    private async Task<string?> RepairFileAsync(string name, ManifestEntry entry, RecoveredFolder recoveredFolder, bool isThorough, CancellationToken cancellationToken)
+    {
+        // Windows doesn't make a hard link at a path with forward slashes.
+        FileInfo file = new(Path.GetFullPath(Path.Combine(path, name)));
+        bool isStored = store.Contains(entry.Hash);
+        string? recovered = null;
+        if (Path.Exists(file.FullName) || file.LinkTarget is not null)
+        {
+            bool isFile = file.Exists && file.LinkTarget is null;
+            bool looksIntact = isFile && ObjectStore.LooksIntact(file, entry);
+            if (looksIntact && isStored && !isThorough)
+                return null;
+
+            if (isFile && await ObjectStore.HasContentsAsync(file.FullName, entry.Hash, cancellationToken).ConfigureAwait(false))
+            {
+                if (looksIntact || !isStored)
+                    return null;
+
+                file.Delete();
+            }
+            else
+            {
+                recovered = recoveredFolder.Add(file.FullName, name);
+            }
+        }
+
+        if (isStored)
+            AddFile(file.FullName, entry.Hash);
+
+        return recovered;
     }
 
     private async Task<bool> IsOwnAsync(FileInfo file, Manifest? manifest)

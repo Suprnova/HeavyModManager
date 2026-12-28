@@ -368,10 +368,13 @@ public sealed class BaseRepository
 
     private async Task<Checked> CheckFilesAsync(Base value, bool hasFolder, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
+        IEnumerable<ManifestEntry> files = value.Manifest.Entries.Values;
+        ProgressReporter reporter = new(progress, files.Distinct().Sum(file => file.Size) + (hasFolder ? files.Sum(file => file.Size) : 0));
+
         // Objects come first, because one can be restored from the folder, and the folder is repaired from them.
-        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough, progress, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough, reporter.Add, cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> recovered = hasFolder
-            ? await GetFolder(value.Id).RepairAsync(value.Manifest, GetRecoveredFolder(value.Id), isThorough, cancellationToken).ConfigureAwait(false)
+            ? await GetFolder(value.Id).RepairAsync(value.Manifest, GetRecoveredFolder(value.Id), isThorough, reporter.Add, cancellationToken).ConfigureAwait(false)
             : [];
         LogFiles($"Files in the folder of base {value.Id} were changed, and moved to \"recovered\"", recovered);
         return new(recovered, lost);
@@ -383,13 +386,11 @@ public sealed class BaseRepository
             Log.Warn($"{problem} ({files.Count}): {string.Join(", ", files.Take(20))}{(files.Count > 20 ? ", ..." : "")}");
     }
 
-    private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<string>> CheckObjectsAsync(Base value, bool isThorough, Action<long>? onChecked, CancellationToken cancellationToken)
     {
         List<string> lost = [];
         Lazy<IReadOnlyList<Base>> bases = new(() => Load().Bases);
-        IGrouping<ManifestEntry, string>[] objects = [.. value.Manifest.Entries.GroupBy(file => file.Value, file => file.Key)];
-        ProgressReporter reporter = new(progress, objects.Sum(paths => paths.Key.Size));
-        foreach (IGrouping<ManifestEntry, string> paths in objects)
+        foreach (IGrouping<ManifestEntry, string> paths in value.Manifest.Entries.GroupBy(file => file.Value, file => file.Key))
         {
             if (!await store.CheckAsync(paths.Key, isThorough, cancellationToken).ConfigureAwait(false)
                 && !await RestoreAsync(value, paths.Key, bases, cancellationToken).ConfigureAwait(false))
@@ -397,7 +398,7 @@ public sealed class BaseRepository
                 lost.AddRange(paths);
             }
 
-            reporter.Add(paths.Key.Size);
+            onChecked?.Invoke(paths.Key.Size);
         }
 
         LogFiles($"Base {value.Id} has missing or damaged files", lost);
@@ -541,7 +542,7 @@ public sealed class BaseRepository
 
     private async Task<ImportResult> RestoreAsync(Base value, IDisc disc, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough: false, progress: null, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> lost = await CheckObjectsAsync(value, isThorough: false, onChecked: null, cancellationToken).ConfigureAwait(false);
         Dictionary<string, DiscFile> files = disc.Files.ToDictionary(file => file.Path);
         (ManifestEntry Entry, DiscFile? File)[] sources =
         [
