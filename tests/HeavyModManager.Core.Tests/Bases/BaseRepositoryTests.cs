@@ -571,6 +571,22 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.Equal([new(broken.Id, reason)], catalog.Unreadable);
     }
 
+    [Theory]
+    [InlineData("AB")]
+    [InlineData("gqpe78")]
+    [InlineData("../../marker")]
+    [InlineData("//server/share/x")]
+    public async Task Load_RecordWithAnImpossibleDiscId_IsDamagedUntilTheDiscIsImported(string rawId)
+    {
+        Base imported = await ImportNewAsync(image);
+        string record = await ReadRecordAsync(imported);
+        await File.WriteAllTextAsync(RecordPath(imported), record.Replace(imported.Disc.RawId, rawId, StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        Assert.Equal([new(imported.Id, UnreadableBaseReason.Damaged)], repository.Load().Unreadable);
+        Assert.IsType<Repaired>(await ImportAsync(image));
+        Assert.Equal(imported.Disc, Assert.Single(repository.Load().Bases).Disc);
+    }
+
     [Fact]
     public async Task Load_RecordUnderAnotherName_IsDamaged()
     {
@@ -968,7 +984,7 @@ public sealed class BaseRepositoryTests : IDisposable
     {
         Manifest manifest = new([]);
 
-        Assert.Equal(prefix + "e3b0c442", Base.Create("name", new(game, platform, region, 0, "ID"), manifest).Id);
+        Assert.Equal(prefix + "e3b0c442", Base.Create("name", new(game, platform, region, 0, "RELSAB"), manifest).Id);
     }
 
     private static string GetName(string? title, DiscId disc) => $"{title ?? disc.Game.ToString()} ({disc.Region})";

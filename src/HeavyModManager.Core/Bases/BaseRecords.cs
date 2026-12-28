@@ -62,7 +62,7 @@ internal sealed class BaseRecords(string dataFolder, StagingFolder staging)
             Log.Warn($"The record of base {id} is damaged: it has format {record?.FormatVersion} and is for base {record?.Base.Id}.");
             return (null, UnreadableBaseReason.Damaged);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidDataException)
         {
             Log.Warn($"The record of base {id} is damaged.", exception);
             return (null, UnreadableBaseReason.Damaged);
