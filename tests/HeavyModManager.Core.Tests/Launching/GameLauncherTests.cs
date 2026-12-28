@@ -21,7 +21,7 @@ public sealed class GameLauncherTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public async Task LaunchAsync_ShortProcess_IsInUseUntilItExits()
+    public async Task LaunchAsync_RunningProcess_IsInUseUntilItExits()
     {
         Base imported = await ImportAsync(new(zeroDolPadding: true, ("a.bin", [1, 2, 3], 0)));
         GameSetup setup = GameSetup.FromBase(imported);
@@ -39,6 +39,7 @@ public sealed class GameLauncherTests : IDisposable
         }
         finally
         {
+            StopEmulators();
             await first.Exited;
         }
 
@@ -81,6 +82,7 @@ public sealed class GameLauncherTests : IDisposable
         GameSetup setup = new(imported.Id, imported.Disc, broken, isOriginalDisc: true, hasOwnSaves: false);
         GameLauncher launcher = new(DataFolder);
         FakeEmulator emulator = new(BuildKind.OriginalImage, CreateWaitCommand());
+        StopEmulators();
 
         Launched launched = Assert.IsType<Launched>(await launcher.LaunchAsync(setup, emulator, cancellationToken: TestContext.Current.CancellationToken));
         await launched.Exited;
@@ -104,14 +106,20 @@ public sealed class GameLauncherTests : IDisposable
         return Assert.IsType<Imported>(await baseRepository.ImportAsync(path, cancellationToken: TestContext.Current.CancellationToken)).Base;
     }
 
-    private static ProcessStartInfo CreateWaitCommand()
+    /// <summary>
+    /// Creates a command that runs until <see cref="StopEmulators"/>, or exits at once after it.
+    /// </summary>
+    private ProcessStartInfo CreateWaitCommand()
     {
         ProcessStartInfo startInfo = OperatingSystem.IsWindows()
-            ? new("cmd.exe") { ArgumentList = { "/c", "ping -n 2 127.0.0.1 >nul" } }
-            : new("sh") { ArgumentList = { "-c", "sleep 0.5" } };
+            ? new("cmd.exe") { ArgumentList = { "/c", "for /l %i in (0,0,1) do @if exist stop (exit) else (ping -n 2 127.0.0.1 >nul)" } }
+            : new("sh") { ArgumentList = { "-c", "until [ -e stop ]; do sleep 0.05; done" } };
         startInfo.UseShellExecute = false;
+        startInfo.WorkingDirectory = folder.FullPath;
         return startInfo;
     }
+
+    private void StopEmulators() => File.WriteAllBytes(Path.Combine(folder.FullPath, "stop"), []);
 
     private sealed class FakeEmulator(BuildKind kind, ProcessStartInfo startInfo) : IEmulator
     {
