@@ -215,6 +215,23 @@ public sealed class DiscTests : IDisposable
         Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TryOpen_SystemFolderIsALink_ThrowsInvalidDataException(bool targetExists)
+    {
+        string path = Path.Combine(folder.FullPath, "extracted");
+        string target = Path.Combine(folder.FullPath, "private");
+        Directory.CreateDirectory(path);
+        Directory.CreateDirectory(target);
+        await File.WriteAllBytesAsync(Path.Combine(target, "boot.bin"), new byte[GameCubeHeader.BootSize], TestContext.Current.CancellationToken);
+        await Links.CreateAsync(Path.GetFullPath(Path.Combine(path, "sys")), target);
+        if (!targetExists)
+            Directory.Move(target, Path.Combine(folder.FullPath, "moved"));
+
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
+    }
+
     [Fact]
     public async Task TryOpen_FolderWithOversizedHeader_ThrowsInvalidDataException()
     {

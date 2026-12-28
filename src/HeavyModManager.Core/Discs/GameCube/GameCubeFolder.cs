@@ -42,7 +42,10 @@ public sealed class GameCubeFolder : IDisc
     /// <exception cref="IOException">A file can't be read.</exception>
     public static GameCubeFolder? TryOpen(string path)
     {
-        FileInfo file = new(Path.Combine(path, "sys", "boot.bin"));
+        DirectoryInfo sys = new(Path.Combine(path, "sys"));
+        ThrowIfLink(sys);
+        FileInfo file = new(Path.Combine(sys.FullName, "boot.bin"));
+        ThrowIfLink(file);
         if (!file.Exists)
         {
             Log.Warn($"\"{path}\" isn't an extracted GameCube disc: it has no \"sys/boot.bin\".");
