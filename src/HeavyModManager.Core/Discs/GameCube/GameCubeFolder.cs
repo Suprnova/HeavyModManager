@@ -23,8 +23,8 @@ public sealed class GameCubeFolder : IDisc
                 .Select(file => CreateFile(Path.GetRelativePath(folder, file.FullName).Replace(Path.DirectorySeparatorChar, '/'), file)),
         ];
 
-        if (GameCubeHeader.SystemFiles.Except(Files.Select(file => file.Path), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
-            throw new InvalidDataException($"\"{folder}\" has no \"{missing}\".");
+        if (GameCubeHeader.SystemFiles.Except(Files.Where(file => file.Size > 0).Select(file => file.Path), StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
+            throw new InvalidDataException($"\"{folder}\" has no \"{missing}\", or it's empty.");
     }
 
     /// <inheritdoc/>
@@ -99,15 +99,23 @@ public sealed class GameCubeFolder : IDisc
     {
         // Some tools include the padding that follows the executable on the disc.
         long size = path.Equals("sys/main.dol", StringComparison.OrdinalIgnoreCase) ? ReadDolSize(file) : file.Length;
-        return new(path, size, () => new RangeStream(
+
+        // A pipe on Linux or macOS looks like an empty file, but opening it can wait forever.
+        return new(path, size, () => size is 0 ? Stream.Null : new RangeStream(
             File.OpenHandle(file.FullName, options: FileOptions.Asynchronous | FileOptions.SequentialScan), 0, size, ownsFile: true));
     }
 
     private static long ReadDolSize(FileInfo file)
     {
-        byte[] header = new byte[GameCubeHeader.DolHeaderSize];
-        using FileStream stream = file.OpenRead();
-        long size = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) == header.Length ? GameCubeHeader.GetDolSize(header) : long.MaxValue;
-        return size <= file.Length ? size : throw new InvalidDataException($"\"{file.FullName}\" has {file.Length} bytes, but its header needs {(size == long.MaxValue ? GameCubeHeader.DolHeaderSize : size)}.");
+        long size = GameCubeHeader.DolHeaderSize;
+        if (file.Length >= size)
+        {
+            byte[] header = new byte[GameCubeHeader.DolHeaderSize];
+            using FileStream stream = file.OpenRead();
+            stream.ReadExactly(header);
+            size = GameCubeHeader.GetDolSize(header);
+        }
+
+        return size <= file.Length ? size : throw new InvalidDataException($"\"{file.FullName}\" has {file.Length} bytes, but its header needs {size}.");
     }
 }

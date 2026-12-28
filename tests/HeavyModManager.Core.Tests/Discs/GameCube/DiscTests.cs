@@ -2,6 +2,7 @@ using HeavyModManager.Core.Discs;
 using HeavyModManager.Core.Discs.GameCube;
 using HeavyModManager.Core.Games;
 using HeavyModManager.Core.Storage;
+using System.Diagnostics;
 using System.Security.Cryptography;
 
 namespace HeavyModManager.Core.Tests.Discs.GameCube;
@@ -254,6 +255,43 @@ public sealed class DiscTests : IDisposable
         Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
     }
 
+    [Theory]
+    [InlineData("sys/bi2.bin")]
+    [InlineData("sys/main.dol")]
+    [InlineData("sys/fst.bin")]
+    public async Task TryOpen_FolderWithAnEmptySystemFile_ThrowsInvalidDataException(string file)
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        await File.WriteAllBytesAsync(Path.Combine(path, file), [], TestContext.Current.CancellationToken);
+
+        Assert.Throws<InvalidDataException>(() => GameCubeFolder.TryOpen(path));
+    }
+
+    [Fact]
+    public async Task OpenRead_PipeInAFolder_IsEmpty()
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        await CreatePipeAsync(Path.Combine(path, "files", "pipe"));
+        using GameCubeFolder extracted = GameCubeFolder.TryOpen(path)!;
+        DiscFile pipe = extracted.Files.Single(file => file.Path is "files/pipe");
+
+        Assert.Empty(await WithinTimeLimitAsync(() => ReadAsync(pipe)));
+    }
+
+    [Fact]
+    public async Task TryOpen_ExecutableIsAPipe_ThrowsInvalidDataException()
+    {
+        using GameCubeDisc disc = OpenImage();
+        string path = await ExtractAsync(disc);
+        string dol = Path.Combine(path, "sys", "main.dol");
+        File.Delete(dol);
+        await CreatePipeAsync(dol);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => WithinTimeLimitAsync(() => Task.FromResult(GameCubeFolder.TryOpen(path))));
+    }
+
     [Fact]
     public async Task TryOpen_FolderWithoutGameFiles_ThrowsInvalidDataException()
     {
@@ -298,6 +336,17 @@ public sealed class DiscTests : IDisposable
 
         return root;
     }
+
+    private static async Task CreatePipeAsync(string path)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no pipes in folders.");
+        ProcessTextOutput result = await Process.RunAndCaptureTextAsync("mkfifo", [path], cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(0, result.ExitStatus.ExitCode);
+    }
+
+    // Opening a pipe blocks its thread and can't be cancelled.
+    private static Task<T> WithinTimeLimitAsync<T>(Func<Task<T>> action) =>
+        Task.Run(action, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     private static async Task<Manifest> GetManifestAsync(IDisc disc)
     {
