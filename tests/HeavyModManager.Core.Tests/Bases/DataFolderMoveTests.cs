@@ -192,6 +192,60 @@ public sealed class DataFolderMoveTests : IDisposable
         Assert.True(repository.IsComplete(imported));
     }
 
+    [Theory]
+    [InlineData("saves", true)]
+    [InlineData("saves", false)]
+    [InlineData("recovered", true)]
+    [InlineData("recovered", false)]
+    public async Task MoveAsync_DifferentFileInTheNewFolder_IsRefusedAndKeepsBoth(string parent, bool allowLinks)
+    {
+        await ImportAsync();
+        await WriteAsync(Path.Combine(Source, parent, "mine", "save.gci"), "old save");
+        await WriteAsync(Path.Combine(Destination, parent, "mine", "save.gci"), "new save");
+
+        Exception? exception = await Record.ExceptionAsync(() => MoveAsync(allowLinks));
+
+        Assert.Equal("new save", await ReadAsync(Path.Combine(Destination, parent, "mine", "save.gci")));
+        Assert.Equal("old save", await ReadAsync(Path.Combine(Source, parent, "mine", "save.gci")));
+        Assert.IsType<ArgumentException>(exception);
+        Assert.Equal(MoveProblem.HasOtherFiles, repository.CheckMove(Destination));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoveAsync_FileRecoveredDuringTheMove_DoesNotReplaceAnother(bool allowLinks)
+    {
+        Base imported = await ImportAsync();
+        File.Delete(BootPath(Source, imported));
+        await WriteAsync(BootPath(Source, imported), "changed");
+        string other = Path.Combine(Destination, "recovered", imported.Id, "files", "boot.HIP");
+        await WriteAsync(other, "other");
+
+        Exception? exception = await Record.ExceptionAsync(() => MoveAsync(allowLinks));
+
+        Assert.Equal("other", await ReadAsync(other));
+        Assert.IsType<IOException>(exception);
+        Assert.True(repository.IsComplete(imported));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoveAsync_SaveMovedBeforeACrash_IsReplaced(bool allowLinks)
+    {
+        await ImportAsync();
+        string save = Path.Combine(Source, "saves", "mine", "save.gci");
+        string copied = Path.Combine(Destination, "saves", "mine", "save.gci");
+        await WriteAsync(save, "save data");
+        Directory.CreateDirectory(Path.GetDirectoryName(copied)!);
+        File.Copy(save, copied);
+
+        Assert.Equal(new Moved(HasLeftovers: false), await MoveAsync(allowLinks));
+
+        Assert.Equal("save data", await ReadAsync(copied));
+    }
+
     [Fact]
     public async Task MoveAsync_LinkInsideAFolder_StaysBehind()
     {

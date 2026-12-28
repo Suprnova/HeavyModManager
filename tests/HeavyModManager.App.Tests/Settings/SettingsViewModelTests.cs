@@ -148,6 +148,22 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ChooseFolder_FolderWithOtherSaves_IsRefused()
+    {
+        await ImportAsync();
+        foreach (string dataFolder in new[] { DataFolder, Path.Combine(NewFolder, "HeavyModManager") })
+        {
+            Directory.CreateDirectory(Path.Combine(dataFolder, "saves"));
+            await File.WriteAllTextAsync(Path.Combine(dataFolder, "saves", "save.gci"), dataFolder, TestContext.Current.CancellationToken);
+        }
+
+        viewModel.ChooseFolder(NewFolder);
+
+        Assert.Equal(Strings.MoveHasOtherFiles, toast!.Text);
+        Assert.Null(dialog);
+    }
+
+    [Fact]
     public async Task MoveAsync_Succeeds_SavesTheFolderAndReopens()
     {
         await ImportAsync();

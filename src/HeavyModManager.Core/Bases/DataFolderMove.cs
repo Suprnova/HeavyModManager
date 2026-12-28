@@ -1,5 +1,6 @@
 using HeavyModManager.Core.Diagnostics;
 using HeavyModManager.Core.Storage;
+using System.Security.Cryptography;
 
 namespace HeavyModManager.Core.Bases;
 
@@ -52,6 +53,22 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
     }
 
     /// <summary>
+    /// Checks whether a move would replace the player's files with different ones. The same files can be there after a crashed move.
+    /// </summary>
+    /// <param name="source">The full path of the data folder.</param>
+    /// <param name="destination">The full path of the new one.</param>
+    public static bool HasOtherFiles(string source, string destination)
+    {
+        string? other = ListFiles(source, "saves").Concat(ListFiles(source, "recovered"))
+            .FirstOrDefault(name => File.Exists(Path.Combine(destination, name)) && !HaveSameContents(Path.Combine(source, name), Path.Combine(destination, name)));
+        if (other is null)
+            return false;
+
+        Log.Warn($"The data folder can't be moved, because \"{destination}\" has a different \"{other}\".");
+        return true;
+    }
+
+    /// <summary>
     /// Puts every file in the new folder, and then switches to it. If this fails or is cancelled, the new folder is emptied again.
     /// </summary>
     /// <param name="allowLinks">Whether to link files instead of copying them if both folders are on the same drive.</param>
@@ -68,6 +85,10 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
         {
             using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(destination, cancellationToken).ConfigureAwait(false);
             staging.Clear();
+
+            // Preparing the move can recover more files.
+            if (HasOtherFiles(source, destination))
+                throw new IOException($"\"{destination}\" has other saves or recovered files.");
 
             (string Name, long Size)[] files = [.. FindFiles().Select(name => (name, new FileInfo(Path.Combine(source, name)).Length))];
             long total = files.Sum(file => file.Size);
@@ -134,6 +155,13 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
             .. ListFiles(source, "bases").Where(name => !linked.Contains(Path.Combine(source, name))),
             .. ListFiles(source, "manifests"),
         ];
+    }
+
+    private static bool HaveSameContents(string first, string second)
+    {
+        using FileStream firstContents = File.OpenRead(first);
+        using FileStream secondContents = File.OpenRead(second);
+        return firstContents.Length == secondContents.Length && SHA256.HashData(firstContents).SequenceEqual(SHA256.HashData(secondContents));
     }
 
     private static string? FindLink(DirectoryInfo folder, bool isRecursive) =>

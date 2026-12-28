@@ -265,6 +265,7 @@ public sealed class BaseRepository
         : IsInside(destination) ? MoveProblem.InsideItself
         : DataFolderMove.HasGames(destination) ? MoveProblem.HasGames
         : DataFolderMove.HasLinks(dataFolder, destination) ? MoveProblem.HasLinks
+        : DataFolderMove.HasOtherFiles(dataFolder, destination) ? MoveProblem.HasOtherFiles
         : null;
 
     /// <summary>

@@ -144,6 +144,9 @@
   <data name="MoveHasLinks" xml:space="preserve">
     <value>One of Heavy Mod Manager's folders, here or in the new place, is a link to another folder. Replace it with a normal folder first.</value>
   </data>
+  <data name="MoveHasOtherFiles" xml:space="preserve">
+    <value>This folder already has other saves or recovered files from Heavy Mod Manager in it. Choose another one.</value>
+  </data>
   <data name="AboutVersion" xml:space="preserve">
     <value>Version {0}</value>
   </data>
