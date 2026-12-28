@@ -8,6 +8,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\HeavyModManager.Core.Tests\Links.cs" Link="Core\Links.cs" />
     <Compile Include="..\HeavyModManager.Core.Tests\TempFolder.cs" Link="Core\TempFolder.cs" />
     <Compile Include="..\HeavyModManager.Core.Tests\Discs\GameCube\GameCubeImage.cs" Link="Core\GameCubeImage.cs" />
   </ItemGroup>

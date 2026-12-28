@@ -35,6 +35,23 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
     public static bool HasGames(string dataFolder) => ListFiles(dataFolder, "manifests").Concat(ListFiles(dataFolder, "bases")).Any();
 
     /// <summary>
+    /// Checks whether a move would go through a link.
+    /// </summary>
+    /// <param name="source">The full path of the data folder. Links further inside its folders don't count, because they're left behind.</param>
+    /// <param name="destination">The full path of the new one.</param>
+    public static bool HasLinks(string source, string destination)
+    {
+        string? link = folders.Append("locks")
+            .Select(folder => FindLink(new(Path.Combine(source, folder)), isRecursive: false) ?? FindLink(new(Path.Combine(destination, folder)), isRecursive: true))
+            .FirstOrDefault(found => found is not null);
+        if (link is null)
+            return false;
+
+        Log.Warn($"The data folder can't be moved, because \"{link}\" is a link.");
+        return true;
+    }
+
+    /// <summary>
     /// Puts every file in the new folder, and then switches to it. If this fails or is cancelled, the new folder is emptied again.
     /// </summary>
     /// <param name="allowLinks">Whether to link files instead of copying them if both folders are on the same drive.</param>
@@ -118,6 +135,11 @@ internal sealed class DataFolderMove(string source, string destination, IReadOnl
             .. ListFiles(source, "manifests"),
         ];
     }
+
+    private static string? FindLink(DirectoryInfo folder, bool isRecursive) =>
+        folder.LinkTarget is not null ? folder.FullName
+        : isRecursive && folder.Exists ? folder.EnumerateDirectories().Select(inside => FindLink(inside, isRecursive)).FirstOrDefault(found => found is not null)
+        : null;
 
     private static IEnumerable<string> ListFiles(string dataFolder, string folder)
     {

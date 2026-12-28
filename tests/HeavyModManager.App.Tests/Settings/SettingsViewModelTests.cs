@@ -134,6 +134,20 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ChooseFolder_LinkInTheCurrentFolder_IsRefused()
+    {
+        await ImportAsync();
+        string outside = Path.GetFullPath(Path.Combine(folder.FullPath, "outside"));
+        Directory.CreateDirectory(outside);
+        await Links.CreateAsync(Path.GetFullPath(Path.Combine(DataFolder, "saves")), outside);
+
+        viewModel.ChooseFolder(NewFolder);
+
+        Assert.Equal(Strings.MoveHasLinks, toast!.Text);
+        Assert.Null(dialog);
+    }
+
+    [Fact]
     public async Task MoveAsync_Succeeds_SavesTheFolderAndReopens()
     {
         await ImportAsync();

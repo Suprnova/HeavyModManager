@@ -26,4 +26,7 @@ public enum MoveProblem
 
     /// <summary>It's a data folder that already has games in it.</summary>
     HasGames,
+
+    /// <summary>One of the app's folders, in the current data folder or in this one, is a link. Moving through it could overwrite or delete files elsewhere.</summary>
+    HasLinks,
 }

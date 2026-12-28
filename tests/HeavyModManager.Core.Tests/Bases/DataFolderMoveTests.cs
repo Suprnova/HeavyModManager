@@ -166,6 +166,47 @@ public sealed class DataFolderMoveTests : IDisposable
     }
 
     [Theory]
+    [InlineData("saves", null)]
+    [InlineData("objects", null)]
+    [InlineData(null, "saves")]
+    [InlineData(null, "saves/mine")]
+    [InlineData("saves", "saves")]
+    public async Task MoveAsync_ThroughALink_IsRefusedAndChangesNothing(string? sourceLink, string? destinationLink)
+    {
+        Base imported = await ImportAsync();
+        string outside = Path.GetFullPath(Path.Combine(folder.FullPath, "outside"));
+        await WriteAsync(Path.Combine(outside, "save.gci"), "save data");
+        if (sourceLink is "objects")
+            Directory.Move(Path.Combine(Source, "objects"), Path.Combine(outside, "objects"));
+        if (sourceLink is not null)
+            await LinkAsync(Path.Combine(Source, sourceLink), sourceLink is "objects" ? Path.Combine(outside, "objects") : outside);
+        if (destinationLink is not null)
+            await LinkAsync(Path.Combine(Destination, destinationLink), outside);
+        string[] files = ListFiles(folder.FullPath);
+
+        Assert.Equal(MoveProblem.HasLinks, repository.CheckMove(Destination));
+        await Assert.ThrowsAsync<ArgumentException>(() => MoveAsync(allowLinks: true));
+
+        Assert.Equal(files, ListFiles(folder.FullPath));
+        Assert.Equal("save data", await ReadAsync(Path.Combine(outside, "save.gci")));
+        Assert.True(repository.IsComplete(imported));
+    }
+
+    [Fact]
+    public async Task MoveAsync_LinkInsideAFolder_StaysBehind()
+    {
+        await ImportAsync();
+        string outside = Path.GetFullPath(Path.Combine(folder.FullPath, "outside"));
+        await WriteAsync(Path.Combine(outside, "save.gci"), "save data");
+        await LinkAsync(Path.Combine(Source, "saves", "mine"), outside);
+
+        Assert.Equal(new Moved(HasLeftovers: true), await MoveAsync(allowLinks: true));
+
+        Assert.Equal("save data", await ReadAsync(Path.Combine(outside, "save.gci")));
+        Assert.False(Directory.Exists(Path.Combine(Destination, "saves", "mine")));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task MoveAsync_Saves_AreKept(bool allowLinks)
@@ -233,6 +274,12 @@ public sealed class DataFolderMoveTests : IDisposable
 
     private Task<MoveResult> MoveAsync(bool allowLinks, Action? switchTo = null) =>
         repository.MoveAsync(Destination, switchTo ?? (() => { }), allowLinks, progress: null, TestContext.Current.CancellationToken);
+
+    private static Task LinkAsync(string path, string target)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return Links.CreateAsync(Path.GetFullPath(path), target);
+    }
 
     private static string BootPath(string dataFolder, Base value) => Path.Combine(dataFolder, "bases", value.Id, "files", "boot.HIP");
 

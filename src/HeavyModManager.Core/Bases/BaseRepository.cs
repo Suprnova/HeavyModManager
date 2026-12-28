@@ -264,6 +264,7 @@ public sealed class BaseRepository
         Path.GetRelativePath(dataFolder, destination) is "." ? MoveProblem.SameFolder
         : IsInside(destination) ? MoveProblem.InsideItself
         : DataFolderMove.HasGames(destination) ? MoveProblem.HasGames
+        : DataFolderMove.HasLinks(dataFolder, destination) ? MoveProblem.HasLinks
         : null;
 
     /// <summary>

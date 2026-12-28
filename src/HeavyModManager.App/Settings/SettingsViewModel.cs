@@ -77,6 +77,7 @@ internal sealed partial class SettingsViewModel(
                 MoveProblem.SameFolder => new(Strings.MoveSameFolder, ToastKind.Info),
                 MoveProblem.InsideItself => new(Strings.MoveInsideItself, ToastKind.Error),
                 MoveProblem.HasGames => new(Strings.MoveHasGames, ToastKind.Error),
+                MoveProblem.HasLinks => new(Strings.MoveHasLinks, ToastKind.Error),
                 _ => problem is DataFolderProblem.NotWritable ? new(Strings.OnboardingNotWritable, ToastKind.Error) : null,
             };
             showToast(refusal);
