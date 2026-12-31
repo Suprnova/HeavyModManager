@@ -225,7 +225,10 @@ public sealed class ObjectStore(string dataFolder)
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
     }
 
-    private bool HasIntact(ManifestEntry entry) => new FileInfo(GetPath(entry.Hash)) is { Exists: true } file && LooksIntact(file, entry);
+    /// <summary>
+    /// Checks whether the store has an object that looks intact, going by its size and modified time.
+    /// </summary>
+    internal bool HasIntact(ManifestEntry entry) => new FileInfo(GetPath(entry.Hash)) is { Exists: true } file && LooksIntact(file, entry);
 
     // The time depends on the contents, so a file that was swapped for another object of the same size is noticed.
     private static DateTime GetTime(ContentHash hash) => appDate.AddSeconds(hash.ToBucket((int)TimeSpan.SecondsPerDay / TimeStep) * TimeStep);

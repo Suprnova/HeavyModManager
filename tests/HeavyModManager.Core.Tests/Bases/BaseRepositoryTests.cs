@@ -220,6 +220,35 @@ public sealed class BaseRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RepairAsync_DamagedRecordAndNoFreeSpace_NeedsNoneForIntactFiles()
+    {
+        Base imported = await ImportNewAsync(image);
+        await File.WriteAllTextAsync(RecordPath(imported), "broken", TestContext.Current.CancellationToken);
+        BaseRepository full = new(DataFolder, "", GetName, _ => 0);
+
+        ImportResult result = await full.RepairAsync(imported.Id, DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.IsType<Repaired>(result);
+        Assert.Equal(imported.Manifest.Identity, Assert.Single(repository.Load().Bases).Manifest.Identity);
+    }
+
+    [Fact]
+    public async Task RepairAsync_DamagedRecordAndLostFile_NeedsSpaceOnlyForThatFile()
+    {
+        Base imported = await ImportNewAsync(image);
+        await File.WriteAllTextAsync(RecordPath(imported), "broken", TestContext.Current.CancellationToken);
+        File.Delete(LevelObject(imported));
+        long free = 0;
+        BaseRepository full = new(DataFolder, "", GetName, _ => free);
+
+        Assert.Equal(new NotEnoughSpace(2), await full.RepairAsync(imported.Id, DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken));
+        free = 2;
+        Assert.IsType<Repaired>(await full.RepairAsync(imported.Id, DiscPath("game.iso"), cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal([4, 5], await File.ReadAllBytesAsync(LevelObject(imported), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task CheckAsync_LostFileThatAnotherBaseHas_IsRestoredFromItsFolder()
     {
         Base imported = await ImportNewAsync(image);

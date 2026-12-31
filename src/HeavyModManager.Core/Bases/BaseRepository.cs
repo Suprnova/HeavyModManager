@@ -14,7 +14,7 @@ namespace HeavyModManager.Core.Bases;
 public sealed class BaseRepository
 {
     // Most of an import is spent waiting for the drive, which gets more done with several files at once.
-    private const int FilesStoredAtOnce = 4;
+    private const int FilesReadAtOnce = 4;
 
     private readonly string dataFolder;
     private readonly string basesFolder;
@@ -67,7 +67,7 @@ public sealed class BaseRepository
     /// <exception cref="IOException">The disc can't be read, or the data folder can't be written.</exception>
     /// <exception cref="UnauthorizedAccessException">The disc or the data folder isn't accessible.</exception>
     public Task<ImportResult> ImportAsync(string path, IProgress<FileProgress>? progress = null, CancellationToken cancellationToken = default) =>
-        OpenAsync(path, disc => ImportAsync(disc, GetFileName(path), progress, cancellationToken), cancellationToken);
+        OpenAsync(path, disc => ImportAsync(disc, GetFileName(path), known: null, progress, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Restores the files a base has lost, or its record, from a copy of its disc, waiting for any other change to the data folder to finish first.
@@ -448,11 +448,13 @@ public sealed class BaseRepository
         IEnumerable<string> FindNames(Base owner) => owner.Manifest.Entries.Where(file => file.Value == entry).Select(file => file.Key);
     }
 
-    private async Task<ImportResult> ImportAsync(IDisc disc, string fileName, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    // If the disc's files are already known, only the ones that the store doesn't have are read.
+    private async Task<ImportResult> ImportAsync(IDisc disc, string fileName, Manifest? known, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
-        long total = disc.Files.Sum(file => file.Size);
+        HashSet<string> stored = [.. known?.Entries.Where(file => store.HasIntact(file.Value)).Select(file => file.Key) ?? []];
+        long total = disc.Files.Where(file => !stored.Contains(file.Path)).Sum(file => file.Size);
         long missing = total - getFreeSpace(dataFolder);
         if (missing > 0)
             return new NotEnoughSpace(missing);
@@ -462,7 +464,11 @@ public sealed class BaseRepository
         HashSet<string> damaged = [.. catalog.Unreadable.Select(found => found.Id), .. catalog.Bases.Where(found => found.Disc == disc.Id && !IsComplete(found)).Select(found => found.Id)];
 
         string name = MakeUnique(getDefaultName(await ReadTitleAsync(disc, cancellationToken).ConfigureAwait(false), disc.Id), catalog.Bases);
-        Manifest manifest = await StoreAsync(disc.Files, total, progress, cancellationToken).ConfigureAwait(false);
+        ProgressReporter reporter = new(progress, total);
+        Manifest manifest = await ReadAsync(
+            disc.Files,
+            async (file, contents, token) => stored.Contains(file.Path) ? known!.Entries[file.Path] : await store.AddAsync(contents, size => reporter.Add(size), token).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
         bool isFromImage = disc is GameCubeDisc;
         Base imported = Base.Create(name, disc.Id, manifest, fileName, isFromImage);
         (Base? existing, UnreadableBaseReason? reason) = records.Read(imported.Id);
@@ -529,16 +535,10 @@ public sealed class BaseRepository
                 return await RestoreAsync(found, disc, progress, cancellationToken).ConfigureAwait(false);
         }
 
-        Dictionary<string, ManifestEntry> entries = [];
-        foreach (DiscFile file in disc.Files)
-        {
-            using Stream contents = file.OpenRead();
-            entries.Add(file.Path, await ObjectStore.HashAsync(contents, cancellationToken).ConfigureAwait(false));
-        }
-
-        string discId = Base.Create(fileName, disc.Id, new(entries)).Id;
+        Manifest manifest = await ReadAsync(disc.Files, (_, contents, token) => ObjectStore.HashAsync(contents, token), cancellationToken).ConfigureAwait(false);
+        string discId = Base.Create(fileName, disc.Id, manifest).Id;
         if (discId == id)
-            return await ImportAsync(disc, fileName, progress, cancellationToken).ConfigureAwait(false);
+            return await ImportAsync(disc, fileName, manifest, progress, cancellationToken).ConfigureAwait(false);
 
         Log.Warn($"\"{fileName}\" can't repair base {id}, because it's base {discId}.");
         return new WrongDisc();
@@ -604,15 +604,14 @@ public sealed class BaseRepository
         return GameCubeBanner.ReadTitle(banner, disc.Id.Region);
     }
 
-    private async Task<Manifest> StoreAsync(IReadOnlyList<DiscFile> files, long total, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
+    private static async Task<Manifest> ReadAsync(IReadOnlyList<DiscFile> files, Func<DiscFile, Stream, CancellationToken, Task<ManifestEntry>> read, CancellationToken cancellationToken)
     {
         ConcurrentBag<KeyValuePair<string, ManifestEntry>> entries = [];
-        ProgressReporter reporter = new(progress, total);
-        ParallelOptions options = new() { MaxDegreeOfParallelism = FilesStoredAtOnce, CancellationToken = cancellationToken };
+        ParallelOptions options = new() { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken };
         await Parallel.ForEachAsync(files, options, async (file, token) =>
         {
             using Stream contents = file.OpenRead();
-            entries.Add(new(file.Path, await store.AddAsync(contents, size => reporter.Add(size), token).ConfigureAwait(false)));
+            entries.Add(new(file.Path, await read(file, contents, token).ConfigureAwait(false)));
         }).ConfigureAwait(false);
 
         return new(entries);
