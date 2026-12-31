@@ -139,15 +139,12 @@ public sealed class BuildRepository
             .. needed.SelectMany(manifest => (ContentHash[])[GetKey(manifest, BuildKind.Folder), GetKey(manifest, BuildKind.OriginalImage)]),
         ];
 
-        if (Directory.Exists(buildsFolder))
+        foreach (string folder in LinkedFolder.FindOwnFolders(buildsFolder))
         {
-            foreach (string folder in Directory.GetDirectories(buildsFolder))
-            {
-                if (!ContentHash.TryParse(Path.GetFileName(folder), out ContentHash key) || neededKeys.Contains(key))
-                    continue;
+            if (!ContentHash.TryParse(Path.GetFileName(folder), out ContentHash key) || neededKeys.Contains(key))
+                continue;
 
-                await TryDeleteAsync(key, folder).ConfigureAwait(false);
-            }
+            await TryDeleteAsync(key, folder).ConfigureAwait(false);
         }
 
         if (Directory.Exists(locksFolder))
@@ -203,12 +200,9 @@ public sealed class BuildRepository
 
     private async Task EvictImagesAsync(ContentHash incomingKey, long incomingSize)
     {
-        if (!Directory.Exists(buildsFolder))
-            return;
-
         List<(ContentHash Key, string Folder, long Size, DateTime LastLaunch)> images = [];
         long total = incomingSize;
-        foreach (string folder in Directory.GetDirectories(buildsFolder))
+        foreach (string folder in LinkedFolder.FindOwnFolders(buildsFolder))
         {
             if (!ContentHash.TryParse(Path.GetFileName(folder), out ContentHash key) || key == incomingKey)
                 continue;

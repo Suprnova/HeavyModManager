@@ -130,6 +130,27 @@ public sealed class BuildRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetOrCreateAsync_ImageBudgetInALinkedFolder_EvictsNothing()
+    {
+        GameCubeImage image1 = new(zeroDolPadding: true, ("a.bin", [1], 0));
+        GameCubeImage image2 = new(zeroDolPadding: true, ("a.bin", [2], 0));
+        int size = image1.ToArray().Length;
+
+        Base b1 = await ImportAsync(image1);
+        Base b2 = await ImportAsync(image2);
+        BuildRepository builds = new(DataFolder, size, size);
+
+        using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken);
+        Build build1 = await builds.GetOrCreateAsync(b1.Manifest, BuildKind.OriginalImage, cancellationToken: TestContext.Current.CancellationToken);
+        await LinkBuildsFolderAsync();
+
+        Build build2 = await builds.GetOrCreateAsync(b2.Manifest, BuildKind.OriginalImage, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(build1.LaunchPath));
+        Assert.True(File.Exists(build2.LaunchPath));
+    }
+
+    [Fact]
     public async Task DeleteUnneededAsync_BuildsWithPlayerFiles_RecoversPlayerFilesAndIgnoresUnknownFolders()
     {
         Base kept = await ImportAsync(new(zeroDolPadding: true, ("a.bin", [1], 0)));
@@ -154,6 +175,17 @@ public sealed class BuildRepositoryTests : IDisposable
         Assert.False(File.Exists(LockPath(droppedBuild)));
         Assert.Equal("mine", await File.ReadAllTextAsync(Path.Combine(DataFolder, "recovered", "builds", droppedBuild.Key.ToString(), "player.txt"), TestContext.Current.CancellationToken));
         Assert.True(File.Exists(Path.Combine(unknownFolder, "note.txt")));
+    }
+
+    [Fact]
+    public async Task DeleteUnneededAsync_ThroughALink_DeletesNothing()
+    {
+        Build build = await CreateBuildAsync();
+        await LinkBuildsFolderAsync();
+
+        await new BuildRepository(DataFolder).DeleteUnneededAsync([]);
+
+        Assert.True(File.Exists(build.LaunchPath));
     }
 
     [Fact]
@@ -189,6 +221,13 @@ public sealed class BuildRepositoryTests : IDisposable
         await WriteLockAsync(build, DescribeThisProcess(TimeSpan.FromMinutes(-5)));
 
         Assert.False(build.IsInUse);
+    }
+
+    private Task LinkBuildsFolderAsync()
+    {
+        string target = Path.Combine(folder.FullPath, "elsewhere");
+        Directory.Move(BuildsFolder, target);
+        return Links.CreateAsync(BuildsFolder, target);
     }
 
     private static string DescribeThisProcess(TimeSpan offset)

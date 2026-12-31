@@ -145,6 +145,23 @@ public sealed class ObjectStoreTests : IDisposable
     [Fact]
     public void Contains_UnknownHash_ReturnsFalse() => Assert.False(store.Contains(new(SHA256.HashData(boot))));
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sweep_ThroughALink_DeletesNothing(bool isWholeStoreLinked)
+    {
+        ManifestEntry entry = await AddAsync(boot);
+        string stored = Path.GetRelativePath(folder.FullPath, store.GetPath(entry.Hash));
+        string linked = isWholeStoreLinked ? "objects" : Path.GetDirectoryName(stored)!;
+        string dataFolder = Path.Combine(folder.FullPath, "linked");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(dataFolder, linked))!);
+        await Links.CreateAsync(Path.Combine(dataFolder, linked), Path.Combine(folder.FullPath, linked));
+
+        new ObjectStore(dataFolder).Sweep(new HashSet<ContentHash>());
+
+        Assert.True(store.Contains(entry.Hash));
+    }
+
     private Task<ManifestEntry> AddAsync(byte[] contents) =>
         store.AddAsync(new MemoryStream(contents), TestContext.Current.CancellationToken);
 

@@ -117,10 +117,7 @@ public sealed class ObjectStore(string dataFolder)
     /// <param name="needed">The hashes of the objects to keep.</param>
     internal void Sweep(IReadOnlySet<ContentHash> needed)
     {
-        if (!Directory.Exists(objectsFolder))
-            return;
-
-        foreach (string folder in Directory.GetDirectories(objectsFolder))
+        foreach (string folder in LinkedFolder.FindOwnFolders(objectsFolder))
         {
             foreach (string file in Directory.GetFiles(folder))
             {

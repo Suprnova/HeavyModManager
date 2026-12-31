@@ -85,6 +85,24 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
         return !Directory.Exists(path);
     }
 
+    /// <summary>
+    /// Lists the folders in one of the data folder's folders. Links aren't followed, because deleting through one could delete files outside the data folder.
+    /// </summary>
+    public static IEnumerable<string> FindOwnFolders(string folder)
+    {
+        DirectoryInfo parent = new(folder);
+        if (!parent.Exists)
+            return [];
+
+        if (parent.LinkTarget is not null)
+        {
+            Log.Warn($"\"{folder}\" isn't cleaned up, because it's a link.");
+            return [];
+        }
+
+        return parent.GetDirectories().Where(inside => inside.LinkTarget is null).Select(inside => inside.FullName);
+    }
+
     // Returns where the file is now if it was changed.
     private async Task<string?> RepairFileAsync(string name, ManifestEntry entry, RecoveredFolder recoveredFolder, bool isThorough, CancellationToken cancellationToken)
     {
