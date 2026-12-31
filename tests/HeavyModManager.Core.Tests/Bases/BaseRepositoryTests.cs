@@ -626,6 +626,23 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.Equal([new("copy", UnreadableBaseReason.Damaged)], repository.Load().Unreadable);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("copy ")]
+    public async Task Load_RecordWhoseNameIsNotAFolderName_IsSkipped(string id)
+    {
+        Base imported = await ImportNewAsync(image);
+        string record = await ReadRecordAsync(imported);
+        await File.WriteAllTextAsync(RecordPath(imported with { Id = id }), record.Replace(imported.Id, id, StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        BaseCatalog catalog = repository.Load();
+
+        Assert.Equal([imported.Id], catalog.Bases.Select(found => found.Id));
+        Assert.Empty(catalog.Unreadable);
+    }
+
     [Fact]
     public void Load_BaseFolderWithoutARecord_IsMissingItsRecord()
     {

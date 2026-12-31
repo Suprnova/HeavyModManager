@@ -97,6 +97,24 @@ public sealed class DataFolderMoveTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task MoveAsync_RecordNamedLikeTheParentFolder_DoesNotReplaceTheSettings(bool allowLinks)
+    {
+        Base imported = await ImportAsync();
+        string records = Path.Combine(Source, "manifests", "bases");
+        string record = await ReadAsync(Path.Combine(records, $"{imported.Id}.json"));
+        await WriteAsync(
+            Path.Combine(records, "...json"),
+            record.Replace(imported.Id, "..", StringComparison.Ordinal).Replace("files/boot.HIP", "settings.json", StringComparison.Ordinal));
+        string settings = Path.Combine(Destination, "settings.json");
+
+        await MoveAsync(allowLinks, () => File.WriteAllText(settings, "settings"));
+
+        Assert.Equal("settings", await ReadAsync(settings));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task MoveAsync_SwitchFails_LeavesEverythingInTheOldFolder(bool allowLinks)
     {
         Base imported = await ImportAsync();

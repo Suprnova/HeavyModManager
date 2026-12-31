@@ -17,9 +17,27 @@ internal sealed class BaseRecords(string dataFolder, StagingFolder staging)
     public bool Exist => Directory.Exists(folder);
 
     /// <summary>
-    /// Lists the names of the records, which aren't always IDs.
+    /// Lists the names of the records, which aren't always IDs. Files that <see cref="IsName"/> doesn't accept are skipped.
     /// </summary>
-    public IEnumerable<string> FindIds() => Exist ? Directory.GetFiles(folder, "*.json").Select(file => Path.GetFileNameWithoutExtension(file)) : [];
+    public IEnumerable<string> FindIds()
+    {
+        if (!Exist)
+            yield break;
+
+        foreach (string file in Directory.GetFiles(folder, "*.json"))
+        {
+            string id = Path.GetFileNameWithoutExtension(file);
+            if (IsName(id))
+                yield return id;
+            else
+                Log.Warn($"\"{file}\" was skipped, because \"{id}\" can't be the name of a record.");
+        }
+    }
+
+    /// <summary>
+    /// Checks whether text can be the name of a record, and of the folders that belong to it.
+    /// </summary>
+    public static bool IsName(string text) => !text.Contains('/', StringComparison.Ordinal) && PortablePath.IsValid(text);
 
     /// <summary>
     /// Reads a record like <see cref="Read"/>, but reports a file that can't be opened as <see cref="UnreadableBaseReason.ReadFailed"/>.

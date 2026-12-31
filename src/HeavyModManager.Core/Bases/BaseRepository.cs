@@ -346,7 +346,7 @@ public sealed class BaseRepository
     internal static void ThrowIfNotAName(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
-        if (id.Contains('/', StringComparison.Ordinal) || !PortablePath.IsValid(id))
+        if (!BaseRecords.IsName(id))
             throw new ArgumentException($"\"{id}\" can't be the name of a record.", nameof(id));
     }
 
