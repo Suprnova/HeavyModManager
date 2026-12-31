@@ -15,7 +15,7 @@ internal sealed partial class SettingsView : UserControl
             && await FolderPicker.PickAsync(window, Strings.OnboardingTitle) is { } path
             && DataContext is SettingsViewModel settings)
         {
-            settings.ChooseFolder(path);
+            await settings.ChooseFolderAsync(path);
         }
     }
 }

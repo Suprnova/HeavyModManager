@@ -28,19 +28,19 @@ public sealed class MissingFolderViewModelTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public void Retry_FolderIsBack_UsesIt()
+    public async Task Retry_FolderIsBack_UsesIt()
     {
         Directory.CreateDirectory(Missing);
 
-        viewModel.RetryCommand.Execute(null);
+        await viewModel.RetryCommand.ExecuteAsync(null);
 
         Assert.Equal([Missing], finished);
     }
 
     [Fact]
-    public void Retry_StillMissing_SaysSo()
+    public async Task Retry_StillMissing_SaysSo()
     {
-        viewModel.RetryCommand.Execute(null);
+        await viewModel.RetryCommand.ExecuteAsync(null);
 
         Assert.Equal(Strings.MissingFolderStillMissing, viewModel.Notice);
         Assert.Empty(finished);
@@ -51,22 +51,38 @@ public sealed class MissingFolderViewModelTests : IDisposable
     {
         await ImportAsync(Renamed);
 
-        viewModel.Choose(Renamed);
+        await viewModel.ChooseAsync(Renamed);
 
         Assert.Equal([Renamed], finished);
         Assert.Equal(Renamed, settings.Load().DataFolder);
     }
 
     [Fact]
-    public void Choose_FolderWithoutGames_ExplainsAndChangesNothing()
+    public async Task Choose_FolderWithoutGames_ExplainsAndChangesNothing()
     {
         Directory.CreateDirectory(Renamed);
 
-        viewModel.Choose(Renamed);
+        await viewModel.ChooseAsync(Renamed);
 
         Assert.Contains(Renamed, viewModel.Notice, StringComparison.Ordinal);
         Assert.Empty(finished);
         Assert.Equal(Missing, settings.Load().DataFolder);
+    }
+
+    [Fact]
+    public async Task Retry_SlowDrive_DoesNotBlock()
+    {
+        using SlowDrive drive = new();
+        MissingFolderViewModel slow = new(new(folder.FullPath, folder.FullPath, drive), settings, Missing, finished.Add, () => { });
+
+        Task retrying = slow.RetryCommand.ExecuteAsync(null);
+
+        Assert.False(retrying.IsCompleted);
+        Assert.False(slow.StartOverCommand.CanExecute(null));
+        drive.Respond();
+        await retrying;
+        Assert.Equal(Strings.MissingFolderStillMissing, slow.Notice);
+        Assert.True(slow.StartOverCommand.CanExecute(null));
     }
 
     private async Task ImportAsync(string dataFolder)

@@ -12,6 +12,6 @@ internal sealed partial class OnboardingWindow : Window
     private async void Browse(object? sender, RoutedEventArgs e)
     {
         if (await FolderPicker.PickAsync(this, Strings.OnboardingTitle) is { } path && DataContext is OnboardingViewModel onboarding)
-            onboarding.Choose(path);
+            await onboarding.ChooseAsync(path);
     }
 }

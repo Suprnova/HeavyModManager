@@ -42,16 +42,28 @@ internal sealed partial class OnboardingViewModel : ObservableObject
     public partial string? Notice { get; private set; }
 
     /// <summary>
+    /// Whether no folder is being checked, which can take long if its drive doesn't respond.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ContinueCommand))]
+    public partial bool IsIdle { get; private set; } = true;
+
+    /// <summary>
     /// Says that something went wrong that nothing in the app expected.
     /// </summary>
     public void ShowUnexpectedError() => Notice = DisplayNames.Format(Strings.OnboardingUnexpectedError, Log.Folder);
 
-    public void Choose(string chosen)
+    public async Task ChooseAsync(string chosen)
     {
+        IsIdle = false;
         try
         {
-            Folder = locator.Resolve(chosen);
-            Notice = locator.Check(Folder) switch
+            (Folder, DataFolderProblem? problem) = await Task.Run(() =>
+            {
+                string resolved = locator.Resolve(chosen);
+                return (resolved, locator.Check(resolved));
+            });
+            Notice = problem switch
             {
                 DataFolderProblem.NotWritable => Strings.OnboardingNotWritable,
                 DataFolderProblem.Synced => Strings.OnboardingSynced,
@@ -64,29 +76,46 @@ internal sealed partial class OnboardingViewModel : ObservableObject
             Folder = chosen;
             Notice = Strings.OnboardingNotWritable;
         }
+        finally
+        {
+            IsIdle = true;
+        }
     }
 
-    [RelayCommand]
-    private void Continue()
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task ContinueAsync()
     {
-        if (locator.Check(Folder) is DataFolderProblem.NotWritable)
-        {
-            Notice = Strings.OnboardingNotWritable;
-            return;
-        }
-
+        string folder = Folder;
+        IsIdle = false;
         try
         {
-            Directory.CreateDirectory(Folder);
-            settings.Save(settings.Load() with { DataFolder = Folder });
+            if (!await Task.Run(() => TrySetUp(folder)))
+            {
+                Notice = Strings.OnboardingNotWritable;
+                return;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Log.Error($"Couldn't set up \"{Folder}\" as the data folder.", exception);
+            Log.Error($"Couldn't set up \"{folder}\" as the data folder.", exception);
             Notice = exception.Message;
             return;
         }
+        finally
+        {
+            IsIdle = true;
+        }
 
-        finish(Folder);
+        finish(folder);
+    }
+
+    private bool TrySetUp(string folder)
+    {
+        if (locator.Check(folder) is DataFolderProblem.NotWritable)
+            return false;
+
+        Directory.CreateDirectory(folder);
+        settings.Save(settings.Load() with { DataFolder = folder });
+        return true;
     }
 }

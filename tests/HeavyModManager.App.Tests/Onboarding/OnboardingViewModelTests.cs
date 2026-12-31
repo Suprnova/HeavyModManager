@@ -18,12 +18,12 @@ public sealed class OnboardingViewModelTests : IDisposable
     public void Dispose() => folder.Dispose();
 
     [Fact]
-    public void Continue_ChosenFolder_CreatesAndSavesIt()
+    public async Task Continue_ChosenFolder_CreatesAndSavesIt()
     {
         OnboardingViewModel onboarding = Create();
-        onboarding.Choose(DataFolder);
+        await onboarding.ChooseAsync(DataFolder);
 
-        onboarding.ContinueCommand.Execute(null);
+        await onboarding.ContinueCommand.ExecuteAsync(null);
 
         Assert.True(Directory.Exists(DataFolder));
         Assert.Equal(DataFolder, settings.Load().DataFolder);
@@ -31,13 +31,13 @@ public sealed class OnboardingViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Continue_FolderThatCannotBeMade_ExplainsAndStaysOpen()
+    public async Task Continue_FolderThatCannotBeMade_ExplainsAndStaysOpen()
     {
         string missingDrive = OperatingSystem.IsWindows() ? @"\\?\Volume{00000000-0000-0000-0000-000000000000}\data" : "/proc/data";
         OnboardingViewModel onboarding = Create();
-        onboarding.Choose(missingDrive);
+        await onboarding.ChooseAsync(missingDrive);
 
-        onboarding.ContinueCommand.Execute(null);
+        await onboarding.ContinueCommand.ExecuteAsync(null);
 
         Assert.Equal(Strings.OnboardingNotWritable, onboarding.Notice);
         Assert.Empty(finished);
@@ -45,16 +45,46 @@ public sealed class OnboardingViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Continue_SettingsThatCannotBeSaved_ExplainsAndStaysOpen()
+    public async Task Continue_SettingsThatCannotBeSaved_ExplainsAndStaysOpen()
     {
-        File.WriteAllText(Path.Combine(folder.FullPath, "settings"), "a file where the folder belongs");
+        await File.WriteAllTextAsync(Path.Combine(folder.FullPath, "settings"), "a file where the folder belongs", TestContext.Current.CancellationToken);
         OnboardingViewModel onboarding = Create();
-        onboarding.Choose(DataFolder);
+        await onboarding.ChooseAsync(DataFolder);
 
-        onboarding.ContinueCommand.Execute(null);
+        await onboarding.ContinueCommand.ExecuteAsync(null);
 
         Assert.NotNull(onboarding.Notice);
         Assert.Empty(finished);
+    }
+
+    [Fact]
+    public async Task ChooseAsync_SlowDrive_DoesNotBlock()
+    {
+        using SlowDrive drive = new();
+        OnboardingViewModel onboarding = new(new(null, DataFolder, drive), settings, finished.Add);
+
+        Task choosing = onboarding.ChooseAsync(DataFolder);
+
+        Assert.False(choosing.IsCompleted);
+        Assert.False(onboarding.ContinueCommand.CanExecute(null));
+        drive.Respond();
+        await choosing;
+        Assert.True(onboarding.ContinueCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Continue_SlowDrive_DoesNotBlock()
+    {
+        using SlowDrive drive = new();
+        OnboardingViewModel onboarding = new(new(null, DataFolder, drive), settings, finished.Add);
+
+        Task continuing = onboarding.ContinueCommand.ExecuteAsync(null);
+
+        Assert.False(continuing.IsCompleted);
+        Assert.False(onboarding.IsIdle);
+        drive.Respond();
+        await continuing;
+        Assert.Equal([DataFolder], finished);
     }
 
     private OnboardingViewModel Create() => new(new(), settings, finished.Add);

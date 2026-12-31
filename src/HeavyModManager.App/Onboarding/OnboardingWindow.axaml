@@ -29,6 +29,7 @@
                         VerticalAlignment="Center"
                         Theme="{StaticResource TonalButton}"
                         Content="{x:Static lang:Strings.OnboardingBrowse}"
+                        IsEnabled="{Binding IsIdle}"
                         Click="Browse" />
                 <Border Classes="inset">
                     <SelectableTextBlock Classes="mono path" Text="{Binding Folder}" />

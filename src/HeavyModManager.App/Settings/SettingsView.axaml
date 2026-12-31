@@ -64,7 +64,7 @@
                                 Content="{x:Static lang:Strings.SettingsOpenFolder}"
                                 Command="{Binding OpenDataFolderCommand}" />
                         <Button Theme="{StaticResource TonalButton}"
-                                IsEnabled="{Binding CanMove}"
+                                IsEnabled="{Binding CanChooseFolder}"
                                 Content="{x:Static lang:Strings.SettingsMoveFolder}"
                                 Click="MoveFolder" />
                     </StackPanel>

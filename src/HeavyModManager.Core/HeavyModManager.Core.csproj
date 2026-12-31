@@ -4,6 +4,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="HeavyModManager.App.Tests" />
     <InternalsVisibleTo Include="HeavyModManager.Core.Tests" />
   </ItemGroup>
 </Project>

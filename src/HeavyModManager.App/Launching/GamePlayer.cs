@@ -58,7 +58,9 @@ internal sealed partial class GamePlayer(
         try
         {
             Log.Info($"Starting {card.Game.Id}.");
-            Report(await launch(GameSetup.FromBase(card.Game), new DolphinEmulator(path) { ShowsMainWindow = dolphin.ShowsMainWindow }), card, path);
+            // Looks for Dolphin's folders, which can take long if they're on a drive that doesn't respond.
+            DolphinEmulator emulator = await Task.Run(() => new DolphinEmulator(path) { ShowsMainWindow = dolphin.ShowsMainWindow });
+            Report(await launch(GameSetup.FromBase(card.Game), emulator), card, path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

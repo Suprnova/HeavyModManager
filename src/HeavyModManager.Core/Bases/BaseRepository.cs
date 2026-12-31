@@ -294,12 +294,12 @@ public sealed class BaseRepository
     internal Task<MoveResult> MoveAsync(string destination, Action switchTo, bool allowLinks, IProgress<FileProgress>? progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(switchTo);
-        if (CheckMove(destination) is { } problem)
-            throw new ArgumentException($"The data folder can't be moved to \"{destination}\": {problem}.", nameof(destination));
-
         return Task.Run<MoveResult>(
             async () =>
             {
+                if (CheckMove(destination) is { } problem)
+                    throw new ArgumentException($"The data folder can't be moved to \"{destination}\": {problem}.", nameof(destination));
+
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
                 if (builds.IsAnyInUse())
                     throw new IOException("A game is running from this data folder. Close it before moving the folder.");

@@ -25,7 +25,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         repository = new(DataFolder, "about this folder", DisplayNames.GetDefaultName);
         settings = new(Path.Combine(folder.FullPath, "settings.json"));
-        viewModel = new(repository, DataFolder, new(), settings, new(settings, () => Task.FromResult(picked), shown => toast = shown), () => { }, path => opened = path, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
+        viewModel = Create(new());
     }
 
     private string DataFolder => Path.Combine(folder.FullPath, "data");
@@ -103,7 +103,7 @@ public sealed class SettingsViewModelTests : IDisposable
         await ImportAsync();
         Directory.CreateDirectory(Path.Combine(NewFolder, "photos"));
 
-        viewModel.ChooseFolder(NewFolder);
+        await viewModel.ChooseFolderAsync(NewFolder);
 
         MessageViewModel question = Assert.IsType<MessageViewModel>(dialog);
         Assert.Equal(Path.Combine(NewFolder, "HeavyModManager"), question.Message);
@@ -116,7 +116,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         await ImportAsync();
 
-        viewModel.ChooseFolder(DataFolder);
+        await viewModel.ChooseFolderAsync(DataFolder);
 
         Assert.Equal(Strings.MoveSameFolder, toast!.Text);
         Assert.Null(dialog);
@@ -127,7 +127,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         await ImportAsync();
 
-        viewModel.ChooseFolder(Path.Combine(DataFolder, "bases"));
+        await viewModel.ChooseFolderAsync(Path.Combine(DataFolder, "bases"));
 
         Assert.Equal(Strings.MoveInsideItself, toast!.Text);
         Assert.Null(dialog);
@@ -141,7 +141,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Directory.CreateDirectory(outside);
         await Links.CreateAsync(Path.GetFullPath(Path.Combine(DataFolder, "saves")), outside);
 
-        viewModel.ChooseFolder(NewFolder);
+        await viewModel.ChooseFolderAsync(NewFolder);
 
         Assert.Equal(Strings.MoveHasLinks, toast!.Text);
         Assert.Null(dialog);
@@ -157,10 +157,27 @@ public sealed class SettingsViewModelTests : IDisposable
             await File.WriteAllTextAsync(Path.Combine(dataFolder, "saves", "save.gci"), dataFolder, TestContext.Current.CancellationToken);
         }
 
-        viewModel.ChooseFolder(NewFolder);
+        await viewModel.ChooseFolderAsync(NewFolder);
 
         Assert.Equal(Strings.MoveHasOtherFiles, toast!.Text);
         Assert.Null(dialog);
+    }
+
+    [Fact]
+    public async Task ChooseFolder_SlowDrive_DoesNotBlock()
+    {
+        await ImportAsync();
+        using SlowDrive drive = new();
+        SettingsViewModel slow = Create(new(null, folder.FullPath, drive));
+
+        Task choosing = slow.ChooseFolderAsync(NewFolder);
+
+        Assert.False(choosing.IsCompleted);
+        Assert.False(slow.CanChooseFolder);
+        drive.Respond();
+        await choosing;
+        Assert.IsType<MessageViewModel>(dialog);
+        Assert.True(slow.CanChooseFolder);
     }
 
     [Fact]
@@ -201,6 +218,10 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Single(repository.Load().Bases);
         Assert.False(Directory.Exists(NewFolder));
     }
+
+    private SettingsViewModel Create(DataFolderLocator locator) => new(
+        repository, DataFolder, locator, settings, new(settings, () => Task.FromResult(picked), shown => toast = shown),
+        () => { }, path => opened = path, shown => toast = shown, shown => dialog = shown, (path, shown) => (reopened, toast) = (path, shown));
 
     private async Task ImportAsync()
     {

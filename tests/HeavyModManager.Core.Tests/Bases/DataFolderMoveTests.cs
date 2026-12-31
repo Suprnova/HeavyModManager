@@ -180,7 +180,8 @@ public sealed class DataFolderMoveTests : IDisposable
         Assert.Equal(MoveProblem.SameFolder, repository.CheckMove(Source));
         Assert.Equal(MoveProblem.InsideItself, repository.CheckMove(Path.Combine(Source, "bases", "new")));
         Assert.Equal(MoveProblem.HasGames, repository.CheckMove(Destination));
-        await Assert.ThrowsAsync<ArgumentException>(() => MoveAsync(allowLinks: true));
+        Task<MoveResult> move = MoveAsync(allowLinks: true);
+        await Assert.ThrowsAsync<ArgumentException>(() => move);
     }
 
     [Theory]

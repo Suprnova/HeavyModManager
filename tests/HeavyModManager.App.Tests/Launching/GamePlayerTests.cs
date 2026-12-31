@@ -78,6 +78,7 @@ public sealed class GamePlayerTests : IDisposable
         Assert.Equal(Strings.WhereIsDolphinTitle, dialog!.Title);
         Assert.NotNull(dialog.Link);
         dialog.Confirm();
+        await player.PlayCommand.ExecutionTask!;
 
         Assert.Single(launched);
         Assert.Equal(new() { DataFolder = DataFolder, DolphinPath = picked }, settings.Load());
@@ -99,13 +100,15 @@ public sealed class GamePlayerTests : IDisposable
     public async Task Play_DolphinMoved_ShowsWhereItWasAndPlaysAfterChoosing()
     {
         launch = () => new LaunchRefused(LaunchProblem.EmulatorMissing);
-        await Create("old/Dolphin.exe").PlayCommand.ExecuteAsync(card);
+        GamePlayer player = Create("old/Dolphin.exe");
+        await player.PlayCommand.ExecuteAsync(card);
         MessageViewModel message = Assert.IsType<MessageViewModel>(dialog);
         Assert.Equal("old/Dolphin.exe", message.Path);
         launch = () => new Launched(Task.CompletedTask, []);
         picked = "new/Dolphin.exe";
 
         message.Confirm();
+        await player.PlayCommand.ExecutionTask!;
 
         Assert.Equal(2, launched.Count);
         Assert.Equal("new/Dolphin.exe", settings.Load().DolphinPath);

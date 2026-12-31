@@ -43,7 +43,17 @@ internal sealed partial class SettingsViewModel(
     /// Whether the data folder can be moved. It can't while games are being imported or checked.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChooseFolder))]
     public partial bool CanMove { get; set; } = true;
+
+    /// <summary>
+    /// Whether a chosen folder is being checked, which can take long if its drive doesn't respond.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChooseFolder))]
+    private partial bool IsChecking { get; set; }
+
+    public bool CanChooseFolder => CanMove && !IsChecking;
 
     [RelayCommand]
     private async Task ChooseDolphinAsync() => await Dolphin.ChooseAsync();
@@ -66,13 +76,17 @@ internal sealed partial class SettingsViewModel(
     /// <summary>
     /// Asks whether to move the data folder to the folder that the player chose, or says why that isn't possible.
     /// </summary>
-    public void ChooseFolder(string chosen)
+    public async Task ChooseFolderAsync(string chosen)
     {
+        IsChecking = true;
         try
         {
-            string folder = locator.Resolve(chosen);
-            DataFolderProblem? problem = locator.Check(folder);
-            Toast? refusal = repository.CheckMove(folder) switch
+            (string folder, DataFolderProblem? problem, MoveProblem? moveProblem) = await Task.Run(() =>
+            {
+                string resolved = locator.Resolve(chosen);
+                return (resolved, locator.Check(resolved), repository.CheckMove(resolved));
+            });
+            Toast? refusal = moveProblem switch
             {
                 MoveProblem.SameFolder => new(Strings.MoveSameFolder, ToastKind.Info),
                 MoveProblem.InsideItself => new(Strings.MoveInsideItself, ToastKind.Error),
@@ -95,6 +109,10 @@ internal sealed partial class SettingsViewModel(
         {
             Log.Error($"Couldn't use \"{chosen}\" as the data folder.", exception);
             showToast(new(Strings.OnboardingNotWritable, ToastKind.Error));
+        }
+        finally
+        {
+            IsChecking = false;
         }
     }
 

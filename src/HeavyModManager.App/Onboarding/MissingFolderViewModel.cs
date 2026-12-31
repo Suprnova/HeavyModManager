@@ -26,6 +26,13 @@ internal sealed partial class MissingFolderViewModel(
     public partial string? Notice { get; private set; }
 
     /// <summary>
+    /// Whether no folder is being checked, which can take long if its drive doesn't respond.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand), nameof(StartOverCommand))]
+    public partial bool IsIdle { get; private set; } = true;
+
+    /// <summary>
     /// Says that something went wrong that nothing in the app expected.
     /// </summary>
     public void ShowUnexpectedError() => Notice = DisplayNames.Format(Strings.OnboardingUnexpectedError, Log.Folder);
@@ -33,36 +40,54 @@ internal sealed partial class MissingFolderViewModel(
     /// <summary>
     /// Uses the folder that the player chose, if it's a data folder.
     /// </summary>
-    public void Choose(string chosen)
+    public async Task ChooseAsync(string chosen)
     {
+        IsIdle = false;
         try
         {
-            string found = locator.Resolve(chosen);
-            if (!DataFolderLocator.IsDataFolder(found))
-            {
+            if (await Task.Run(() => TryUse(chosen)) is { } found)
+                finish(found);
+            else
                 Notice = DisplayNames.Format(Strings.MissingFolderNoData, chosen);
-                return;
-            }
-
-            settings.Save(settings.Load() with { DataFolder = found });
-            finish(found);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Log.Error($"Couldn't use \"{chosen}\" as the data folder.", exception);
             Notice = exception.Message;
         }
+        finally
+        {
+            IsIdle = true;
+        }
     }
 
-    [RelayCommand]
-    private void Retry()
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task RetryAsync()
     {
-        if (locator.Find(Folder) is { } found)
-            finish(found);
-        else
-            Notice = Strings.MissingFolderStillMissing;
+        IsIdle = false;
+        try
+        {
+            if (await Task.Run(() => locator.Find(Folder)) is { } found)
+                finish(found);
+            else
+                Notice = Strings.MissingFolderStillMissing;
+        }
+        finally
+        {
+            IsIdle = true;
+        }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsIdle))]
     private void StartOver() => startOver();
+
+    private string? TryUse(string chosen)
+    {
+        string found = locator.Resolve(chosen);
+        if (!DataFolderLocator.IsDataFolder(found))
+            return null;
+
+        settings.Save(settings.Load() with { DataFolder = found });
+        return found;
+    }
 }

@@ -12,6 +12,6 @@ internal sealed partial class MissingFolderWindow : Window
     private async void ChooseFolder(object? sender, RoutedEventArgs e)
     {
         if (await FolderPicker.PickAsync(this, Strings.MissingFolderChoose) is { } path && DataContext is MissingFolderViewModel missing)
-            missing.Choose(path);
+            await missing.ChooseAsync(path);
     }
 }
