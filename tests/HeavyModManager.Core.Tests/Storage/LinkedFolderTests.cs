@@ -102,6 +102,26 @@ public sealed class LinkedFolderTests : IDisposable
         Assert.Equal(boot, await ReadAsync("files/boot.HIP"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RepairAsync_LinkWhereAFileBelongs_IsMovedWithoutFollowingIt(bool isTargetMissing)
+    {
+        Manifest manifest = await StoreAsync();
+        await RepairAsync(manifest);
+        string outside = CreateOutsideFolder();
+        File.Delete(FilePath("files/boot.HIP"));
+        await Links.CreateAsync(Path.GetFullPath(FilePath("files/boot.HIP")), outside);
+        if (isTargetMissing)
+            Directory.Delete(outside);
+
+        string moved = Assert.Single(await RepairAsync(manifest));
+
+        Assert.NotNull(new DirectoryInfo(moved).LinkTarget);
+        Assert.Equal(!isTargetMissing, Directory.Exists(outside));
+        Assert.Equal(boot, await ReadAsync("files/boot.HIP"));
+    }
+
     [Fact]
     public async Task RepairAsync_MoreLinksThanNtfsAllows_CopiesTheRest()
     {

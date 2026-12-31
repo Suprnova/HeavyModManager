@@ -110,9 +110,10 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
         FileInfo file = new(Path.GetFullPath(Path.Combine(path, name)));
         bool isStored = store.Contains(entry.Hash);
         string? recovered = null;
-        if (Path.Exists(file.FullName) || file.LinkTarget is not null)
+        // One look at the disk is enough: the attributes are those of a link itself, even one that leads nowhere, and -1 if nothing is there.
+        if (file.Attributes is not (FileAttributes)(-1))
         {
-            bool isFile = file.Exists && file.LinkTarget is null;
+            bool isFile = file.Exists && !(file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.LinkTarget is not null);
             bool looksIntact = isFile && ObjectStore.LooksIntact(file, entry);
             if (looksIntact && isStored && !isThorough)
                 return null;
