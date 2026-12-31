@@ -85,6 +85,57 @@ public sealed class MissingFolderViewModelTests : IDisposable
         Assert.True(slow.StartOverCommand.CanExecute(null));
     }
 
+    [Fact]
+    public async Task Retry_TakesLong_ShowsThatItIsLooking()
+    {
+        using SlowDrive drive = new();
+        MissingFolderViewModel slow = new(new(folder.FullPath, folder.FullPath, drive), settings, Missing, finished.Add, () => { });
+        TaskCompletionSource looking = new();
+        slow.PropertyChanged += (_, _) =>
+        {
+            if (slow.IsLooking)
+                looking.TrySetResult();
+        };
+
+        Task retrying = slow.RetryCommand.ExecuteAsync(null);
+        await looking.Task.WaitAsync(TimeSpan.FromSeconds(4), TestContext.Current.CancellationToken);
+
+        Assert.Null(slow.Notice);
+        drive.Respond();
+        await retrying;
+        Assert.False(slow.IsLooking);
+        Assert.Equal(Strings.MissingFolderStillMissing, slow.Notice);
+    }
+
+    [Fact]
+    public async Task WaitForAsync_FolderIsFoundLate_UsesIt()
+    {
+        TaskCompletionSource<string?> finding = new();
+
+        Task waiting = viewModel.WaitForAsync(finding.Task);
+        Assert.True(viewModel.IsLooking);
+        Assert.False(viewModel.IsIdle);
+        finding.SetResult(Missing);
+        await waiting;
+
+        Assert.Equal([Missing], finished);
+    }
+
+    [Fact]
+    public async Task WaitForAsync_FolderIsNotFound_ExplainsWithoutANotice()
+    {
+        TaskCompletionSource<string?> finding = new();
+
+        Task waiting = viewModel.WaitForAsync(finding.Task);
+        finding.SetResult(null);
+        await waiting;
+
+        Assert.False(viewModel.IsLooking);
+        Assert.True(viewModel.IsIdle);
+        Assert.Null(viewModel.Notice);
+        Assert.Empty(finished);
+    }
+
     private async Task ImportAsync(string dataFolder)
     {
         string disc = Path.Combine(folder.FullPath, "game.iso");

@@ -17,7 +17,16 @@ namespace HeavyModManager.App.Onboarding;
 internal sealed partial class MissingFolderViewModel(
     DataFolderLocator locator, SettingsFile settings, string folder, Action<string> finish, Action startOver) : ObservableObject
 {
-    public string Folder { get; } = folder;
+    // A folder on a drive that works is found long before this, so the window doesn't flicker.
+    private static readonly TimeSpan patience = TimeSpan.FromSeconds(0.5);
+
+    private readonly string missing = folder;
+
+    /// <summary>
+    /// The data folder that can't be found, or the folder that's being checked while <see cref="IsLooking"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Folder { get; private set; } = folder;
 
     /// <summary>
     /// Why the last attempt didn't work, or <see langword="null"/> before the first one.
@@ -26,7 +35,13 @@ internal sealed partial class MissingFolderViewModel(
     public partial string? Notice { get; private set; }
 
     /// <summary>
-    /// Whether no folder is being checked, which can take long if its drive doesn't respond.
+    /// Whether a folder is being checked and it's taking long, as it does if its drive doesn't respond.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsLooking { get; private set; }
+
+    /// <summary>
+    /// Whether no folder is being checked.
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RetryCommand), nameof(StartOverCommand))]
@@ -38,14 +53,23 @@ internal sealed partial class MissingFolderViewModel(
     public void ShowUnexpectedError() => Notice = DisplayNames.Format(Strings.OnboardingUnexpectedError, Log.Folder);
 
     /// <summary>
+    /// Uses the data folder if a search that has already taken long finds it.
+    /// </summary>
+    /// <param name="finding">The search, which returns <see langword="null"/> if it doesn't find the folder.</param>
+    public async Task WaitForAsync(Task<string?> finding)
+    {
+        if (await LookAsync(missing, finding, TimeSpan.Zero) is { } found)
+            finish(found);
+    }
+
+    /// <summary>
     /// Uses the folder that the player chose, if it's a data folder.
     /// </summary>
     public async Task ChooseAsync(string chosen)
     {
-        IsIdle = false;
         try
         {
-            if (await Task.Run(() => TryUse(chosen)) is { } found)
+            if (await LookAsync(chosen, Task.Run(() => TryUse(chosen)), patience) is { } found)
                 finish(found);
             else
                 Notice = DisplayNames.Format(Strings.MissingFolderNoData, chosen);
@@ -55,31 +79,42 @@ internal sealed partial class MissingFolderViewModel(
             Log.Error($"Couldn't use \"{chosen}\" as the data folder.", exception);
             Notice = exception.Message;
         }
-        finally
-        {
-            IsIdle = true;
-        }
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private async Task RetryAsync()
     {
-        IsIdle = false;
-        try
-        {
-            if (await Task.Run(() => locator.Find(Folder)) is { } found)
-                finish(found);
-            else
-                Notice = Strings.MissingFolderStillMissing;
-        }
-        finally
-        {
-            IsIdle = true;
-        }
+        if (await LookAsync(missing, Task.Run(() => locator.Find(missing)), patience) is { } found)
+            finish(found);
+        else
+            Notice = Strings.MissingFolderStillMissing;
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void StartOver() => startOver();
+
+    private async Task<string?> LookAsync(string path, Task<string?> search, TimeSpan patience)
+    {
+        IsIdle = false;
+        try
+        {
+            await ((Task)search).WaitAsync(patience).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (!search.IsCompleted)
+            {
+                Notice = null;
+                Folder = path;
+                IsLooking = true;
+            }
+
+            return await search;
+        }
+        finally
+        {
+            IsLooking = false;
+            Folder = missing;
+            IsIdle = true;
+        }
+    }
 
     private string? TryUse(string chosen)
     {

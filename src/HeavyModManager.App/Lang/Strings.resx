@@ -222,6 +222,12 @@
   <data name="MissingFolderNoData" xml:space="preserve">
     <value>{0} doesn't have games or mods from Heavy Mod Manager in it. Choose another one, or start over with an empty folder.</value>
   </data>
+  <data name="MissingFolderLookingTitle" xml:space="preserve">
+    <value>Looking for your games and mods</value>
+  </data>
+  <data name="MissingFolderLookingDescription" xml:space="preserve">
+    <value>This is taking longer than usual. The folder may be on a drive that's slow to respond, like a network drive. Heavy Mod Manager opens as soon as it finds the folder.</value>
+  </data>
   <data name="OnboardingAppFolderNotWritable" xml:space="preserve">
     <value>Heavy Mod Manager can't save files next to itself, so this folder was picked instead.</value>
   </data>

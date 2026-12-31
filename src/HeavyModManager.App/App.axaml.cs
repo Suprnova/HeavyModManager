@@ -57,9 +57,22 @@ internal sealed partial class App : Application
         DataFolderLocator locator = new();
         SettingsFile settings = SettingsFile.CreateDefault();
         string? saved = settings.Load().DataFolder;
-        return locator.Find(saved) is { } dataFolder ? CreateMainWindow(dataFolder, locator, settings)
+        Task<string?> finding = Task.Run(() => locator.Find(saved));
+
+        // Blocking is fine for a moment, because there's no window yet. A network drive that doesn't respond can take much longer.
+        if (saved is not null && !finding.Wait(TimeSpan.FromSeconds(1)))
+        {
+            MissingFolderViewModel looking = CreateMissingFolder(saved);
+            MissingFolderWindow window = new() { DataContext = looking };
+            window.Opened += async (_, _) => await looking.WaitForAsync(finding);
+            return window;
+        }
+
+        return finding.GetAwaiter().GetResult() is { } dataFolder ? CreateMainWindow(dataFolder, locator, settings)
             : saved is null ? CreateOnboarding()
-            : new MissingFolderWindow { DataContext = new MissingFolderViewModel(locator, settings, saved, Open, () => Replace(CreateOnboarding())) };
+            : new MissingFolderWindow { DataContext = CreateMissingFolder(saved) };
+
+        MissingFolderViewModel CreateMissingFolder(string folder) => new(locator, settings, folder, Open, () => Replace(CreateOnboarding()));
 
         OnboardingWindow CreateOnboarding() => new() { DataContext = new OnboardingViewModel(locator, settings, Open) };
 

@@ -19,7 +19,8 @@
                     Margin="0,0,20,0"
                     VerticalAlignment="Top"
                     CornerRadius="22"
-                    Background="{DynamicResource ErrorContainerBrush}">
+                    Background="{DynamicResource ErrorContainerBrush}"
+                    IsVisible="{Binding !IsLooking}">
                 <TextBlock HorizontalAlignment="Center"
                            VerticalAlignment="Center"
                            FontSize="24"
@@ -28,12 +29,45 @@
                            AutomationProperties.AccessibilityView="Raw"
                            Text="!" />
             </Border>
+            <Border DockPanel.Dock="Left"
+                    Width="44" Height="44"
+                    Margin="0,0,20,0"
+                    VerticalAlignment="Top"
+                    CornerRadius="22"
+                    Background="{DynamicResource SecondaryContainerBrush}"
+                    IsVisible="{Binding IsLooking}">
+                <TextBlock HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="24"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource OnSecondaryContainerBrush}"
+                           AutomationProperties.AccessibilityView="Raw"
+                           Text="…" />
+            </Border>
             <StackPanel Spacing="16">
-                <TextBlock Classes="headline" TextWrapping="Wrap" Text="{x:Static lang:Strings.MissingFolderTitle}" />
+                <TextBlock Classes="headline"
+                           TextWrapping="Wrap"
+                           Text="{x:Static lang:Strings.MissingFolderTitle}"
+                           IsVisible="{Binding !IsLooking}" />
+                <TextBlock Classes="headline"
+                           TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite"
+                           Text="{x:Static lang:Strings.MissingFolderLookingTitle}"
+                           IsVisible="{Binding IsLooking}" />
                 <Border Classes="inset">
                     <SelectableTextBlock Classes="mono path" Text="{Binding Folder}" />
                 </Border>
-                <TextBlock Classes="body muted" TextWrapping="Wrap" Text="{x:Static lang:Strings.MissingFolderDescription}" />
+                <ProgressBar IsIndeterminate="{Binding IsLooking}"
+                             AutomationProperties.Name="{x:Static lang:Strings.MissingFolderLookingTitle}"
+                             IsVisible="{Binding IsLooking}" />
+                <TextBlock Classes="body muted"
+                           TextWrapping="Wrap"
+                           Text="{x:Static lang:Strings.MissingFolderDescription}"
+                           IsVisible="{Binding !IsLooking}" />
+                <TextBlock Classes="body muted"
+                           TextWrapping="Wrap"
+                           Text="{x:Static lang:Strings.MissingFolderLookingDescription}"
+                           IsVisible="{Binding IsLooking}" />
                 <Border Padding="16,12"
                         CornerRadius="12"
                         Background="{DynamicResource ErrorContainerBrush}"
