@@ -196,8 +196,10 @@ public sealed class BaseRepository
             {
                 using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(dataFolder, cancellationToken).ConfigureAwait(false);
 
-                // The record goes last, so a deletion that fails can be tried again.
-                await DeleteFolderAsync(id, records.TryRead(id).Base?.Manifest).ConfigureAwait(false);
+                // The record goes last, so a deletion that fails can be tried again. Any other folder is the player's own.
+                if (Base.IsId(id))
+                    await DeleteFolderAsync(id, records.TryRead(id).Base?.Manifest).ConfigureAwait(false);
+
                 records.Delete(id);
                 await SweepAsync().ConfigureAwait(false);
             },
@@ -445,7 +447,9 @@ public sealed class BaseRepository
                 yield return (other.Id, name, Path.Combine(basesFolder, other.Id, name));
         }
 
-        IEnumerable<string> FindNames(Base owner) => owner.Manifest.Entries.Where(file => file.Value == entry).Select(file => file.Key);
+        IEnumerable<string> FindNames(Base owner) => owner.Manifest.Entries
+            .Where(file => file.Value == entry && !GetFolder(owner.Id).IsBehindALink(file.Key))
+            .Select(file => file.Key);
     }
 
     // If the disc's files are already known, only the ones that the store doesn't have are read.

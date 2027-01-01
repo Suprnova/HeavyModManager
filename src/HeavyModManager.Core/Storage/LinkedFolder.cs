@@ -86,6 +86,13 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
     }
 
     /// <summary>
+    /// Checks whether a file's path goes through a link, so the file could be outside the folder.
+    /// </summary>
+    /// <param name="name">The file's path within the folder.</param>
+    public bool IsBehindALink(string name) =>
+        Manifest.ParentFolders(name).Prepend("").Any(folder => new DirectoryInfo(Path.Combine(path, folder)).LinkTarget is not null);
+
+    /// <summary>
     /// Lists the folders in one of the data folder's folders. Links aren't followed, because deleting through one could delete files outside the data folder.
     /// </summary>
     public static IEnumerable<string> FindOwnFolders(string folder)

@@ -263,6 +263,46 @@ public sealed class BaseRepositoryTests : IDisposable
         Assert.True(repository.IsComplete(other));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("files/b1")]
+    public async Task CheckAsync_LostFileBehindALinkInAnotherBase_ChangesNothingOutside(string linkedFolder)
+    {
+        Base imported = await ImportNewAsync(image);
+        Base other = await ImportNewAsync(OtherImage);
+        File.Delete(LevelObject(imported));
+        File.Delete(LevelPath(imported));
+        string linked = Path.GetFullPath(Path.Combine(FolderPath(other), linkedFolder)).TrimEnd(Path.DirectorySeparatorChar);
+        string outside = Path.Combine(folder.FullPath, "outside");
+        Directory.Move(linked, outside);
+        await Links.CreateAsync(linked, outside);
+        File.Delete(LevelPath(other));
+        await File.WriteAllTextAsync(LevelPath(other), "mine", TestContext.Current.CancellationToken);
+
+        await AssertCheckedAsync(imported, isThorough: false, recovered: [], lost: ["files/b1/b101.HIP"]);
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(LevelPath(other), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task CheckAndDeleteAsync_RecordNamedLikeAFolderOutside_ChangeNothingThere()
+    {
+        Base imported = await ImportNewAsync(image);
+        Base fake = imported with { Id = "Documents" };
+        await File.WriteAllTextAsync(RecordPath(fake), (await ReadRecordAsync(imported)).Replace(imported.Id, fake.Id, StringComparison.Ordinal), TestContext.Current.CancellationToken);
+        string outside = Path.Combine(folder.FullPath, "outside");
+        Directory.Move(Path.Combine(DataFolder, "bases"), outside);
+        await Links.CreateAsync(Path.Combine(DataFolder, "bases"), outside);
+        Directory.CreateDirectory(Path.GetDirectoryName(BootPath(fake))!);
+        await File.WriteAllTextAsync(BootPath(fake), "mine", TestContext.Current.CancellationToken);
+
+        Assert.Equal(new Unreadable(UnreadableBaseReason.Damaged), await repository.CheckAsync(fake.Id, cancellationToken: TestContext.Current.CancellationToken));
+        await repository.DeleteAsync(fake.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(File.Exists(RecordPath(fake)));
+        Assert.Equal("mine", await File.ReadAllTextAsync(BootPath(fake), TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task VerifyAsync_DamagedFileThatBasesShare_IsLostAndRepairedForAllOfThem()
     {

@@ -74,7 +74,7 @@ internal sealed class BaseRecords(string dataFolder, StagingFolder staging)
 
             file.Position = 0;
             BaseRecord? record = JsonSerializer.Deserialize(file, BaseJsonContext.Default.BaseRecord);
-            if (record is { FormatVersion: BaseRecord.CurrentFormatVersion } && record.Base.Id == id)
+            if (record is { FormatVersion: BaseRecord.CurrentFormatVersion } && record.Base.Id == id && Base.IsId(id))
                 return (record.Base, null);
 
             Log.Warn($"The record of base {id} is damaged: it has format {record?.FormatVersion} and is for base {record?.Base.Id}.");
