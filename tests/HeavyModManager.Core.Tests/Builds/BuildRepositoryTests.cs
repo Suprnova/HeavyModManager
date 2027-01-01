@@ -151,6 +151,24 @@ public sealed class BuildRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetOrCreateAsync_ImageBuildInALinkedFolder_ChangesNothingOutside()
+    {
+        GameCubeImage image = new(zeroDolPadding: true, ("a.bin", [1], 0));
+        Base imported = await ImportAsync(image);
+        BuildRepository builds = new(DataFolder, long.MaxValue, image.ToArray().Length);
+        string outside = Directory.CreateDirectory(Path.Combine(folder.FullPath, "outside")).FullName;
+        string outsideImage = Path.Combine(outside, "game.iso");
+        await File.WriteAllTextAsync(outsideImage, "mine", TestContext.Current.CancellationToken);
+        Directory.CreateDirectory(BuildsFolder);
+        await Links.CreateAsync(Path.Combine(BuildsFolder, BuildRepository.GetKey(imported.Manifest, BuildKind.OriginalImage).ToString()), outside);
+
+        using DataFolderLock dataLock = await DataFolderLock.AcquireAsync(DataFolder, TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<IOException>(() => builds.GetOrCreateAsync(imported.Manifest, BuildKind.OriginalImage, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(outsideImage, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task DeleteUnneededAsync_BuildsWithPlayerFiles_RecoversPlayerFilesAndIgnoresUnknownFolders()
     {
         Base kept = await ImportAsync(new(zeroDolPadding: true, ("a.bin", [1], 0)));
@@ -186,6 +204,21 @@ public sealed class BuildRepositoryTests : IDisposable
         await new BuildRepository(DataFolder).DeleteUnneededAsync([]);
 
         Assert.True(File.Exists(build.LaunchPath));
+    }
+
+    [Fact]
+    public async Task Start_LockFileIsALink_ChangesNothingOutside()
+    {
+        Build build = await CreateBuildAsync();
+        string outside = Path.Combine(folder.FullPath, "outside.txt");
+        await File.WriteAllTextAsync(outside, "mine", TestContext.Current.CancellationToken);
+        new FileInfo(LockPath(build)).CreateAsHardLink(outside);
+
+        using Process process = build.Start(new("dotnet", "--version") { RedirectStandardOutput = true });
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("mine", await File.ReadAllTextAsync(outside, TestContext.Current.CancellationToken));
+        Assert.StartsWith($"{process.Id} ", await File.ReadAllTextAsync(LockPath(build), TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

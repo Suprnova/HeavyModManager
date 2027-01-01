@@ -148,7 +148,11 @@ internal sealed class LinkedFolder(string path, ObjectStore store, StagingFolder
                 || (file.Length == entry.Size && await ObjectStore.HasContentsAsync(file.FullName, entry.Hash, CancellationToken.None).ConfigureAwait(false)));
     }
 
-    private static void CreateFolder(string folder)
+    /// <summary>
+    /// Creates a folder if it isn't there yet.
+    /// </summary>
+    /// <exception cref="IOException">The folder is a link, so files in it could be outside the data folder.</exception>
+    public static void CreateFolder(string folder)
     {
         if (Directory.CreateDirectory(folder).LinkTarget is not null)
             throw new IOException($"\"{folder}\" is a link.");

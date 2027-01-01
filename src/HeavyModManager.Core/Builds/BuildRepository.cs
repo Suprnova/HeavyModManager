@@ -97,6 +97,7 @@ public sealed class BuildRepository
             return new(key, kind, folder, Path.Combine(folder, FolderLaunchPath.Replace('/', Path.DirectorySeparatorChar)), lockPath);
         }
 
+        LinkedFolder.CreateFolder(folder);
         string imagePath = Path.Combine(folder, ImageFileName);
         FileInfo existing = new(imagePath);
         if (!existing.Exists || !ObjectStore.LooksIntact(existing, new(key, existing.Length)))
@@ -109,7 +110,6 @@ public sealed class BuildRepository
             {
                 await GameCubeImageWriter.WriteAsync(manifest, store, stagedPath, minimumImageSize, progress, cancellationToken).ConfigureAwait(false);
                 ObjectStore.Protect(stagedPath, key);
-                Directory.CreateDirectory(folder);
                 File.Move(stagedPath, imagePath, overwrite: true);
             }
             finally

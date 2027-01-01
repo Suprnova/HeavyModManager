@@ -52,6 +52,8 @@ public sealed class Build(ContentHash key, BuildKind kind, string folder, string
     internal Process Start(ProcessStartInfo startInfo)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
+        // Writing to a link would change the file it leads to.
+        File.Delete(lockPath);
         using StreamWriter record = new(lockPath);
         Process process = Process.Start(startInfo) ?? throw new Win32Exception($"\"{startInfo.FileName}\" didn't start a process.");
         try
